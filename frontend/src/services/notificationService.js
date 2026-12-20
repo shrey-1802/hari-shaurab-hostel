@@ -61,10 +61,23 @@ export const notificationService = {
     const existing = await notificationService.getNotifications();
     const createdNotifications = [];
 
-    // Filter relevant students based on leader role
+    // Filter relevant students based on leader role (floor + room range)
     const scopedStudents = students.filter((s) => {
-      if (user?.role === 'WING_LEADER' && user.assigned_floor) {
-        return Number(s.floor_number) === Number(user.assigned_floor);
+      const role = (user?.role || '').toUpperCase();
+      if (role === 'WING_LEADER') {
+        const assignedFloor = user.assigned_floor ?? user.floor_number;
+        if (assignedFloor !== null && assignedFloor !== undefined && Number(s.floor_number) !== Number(assignedFloor)) {
+          return false;
+        }
+        if (user.room_start && user.room_end) {
+          const rDigits = parseInt(String(s.room_number).replace(/\D/g, ''), 10);
+          const sDigits = parseInt(String(user.room_start).replace(/\D/g, ''), 10);
+          const eDigits = parseInt(String(user.room_end).replace(/\D/g, ''), 10);
+          if (!Number.isNaN(rDigits) && !Number.isNaN(sDigits) && !Number.isNaN(eDigits)) {
+            return rDigits >= sDigits && rDigits <= eDigits;
+          }
+          return String(s.room_number) >= String(user.room_start) && String(s.room_number) <= String(user.room_end);
+        }
       }
       return true;
     });

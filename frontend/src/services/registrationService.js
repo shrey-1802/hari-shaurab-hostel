@@ -12,10 +12,29 @@ const getHeaders = () => ({
   'Prefer': 'return=representation',
 });
 
-// Seed fallback wing leader registration links mapping
+// Seed fallback registration links mapping (Role-based: Main Leader ALL + 4 Wing Leaders)
+const MAIN_LEADER_LINK = {
+  registration_token: 'all',
+  scope_type: 'ALL',
+  is_all_access: true,
+  wing_leader_name: 'Main Leader (All Floors: PriyankBhai & ShyamBhai)',
+  assigned_floor: null,
+  allowed_floors: [4, 6],
+  room_start: null,
+  room_end: null,
+  is_active: true,
+};
+
+const ALL_FLOOR_ROOM_RANGES = {
+  4: { start: 401, end: 418 },
+  6: { start: 601, end: 618 },
+};
+
 const FALLBACK_LINKS = [
   {
     registration_token: 'wl-a',
+    scope_type: 'WING',
+    is_all_access: false,
     wing_leader_name: 'Wing Leader A (AryanBhai)',
     assigned_floor: 4,
     room_start: '401',
@@ -24,6 +43,8 @@ const FALLBACK_LINKS = [
   },
   {
     registration_token: 'wl-b',
+    scope_type: 'WING',
+    is_all_access: false,
     wing_leader_name: 'Wing Leader B (ShreemadBhai)',
     assigned_floor: 4,
     room_start: '410',
@@ -32,6 +53,8 @@ const FALLBACK_LINKS = [
   },
   {
     registration_token: 'wl-c',
+    scope_type: 'WING',
+    is_all_access: false,
     wing_leader_name: 'Wing Leader C (JeetBhai)',
     assigned_floor: 6,
     room_start: '601',
@@ -40,6 +63,8 @@ const FALLBACK_LINKS = [
   },
   {
     registration_token: 'wl-d',
+    scope_type: 'WING',
+    is_all_access: false,
     wing_leader_name: 'Wing Leader D (ParamBhai)',
     assigned_floor: 6,
     room_start: '610',
@@ -48,24 +73,84 @@ const FALLBACK_LINKS = [
   },
 ];
 
+const isMainLeaderToken = (token = '') => {
+  const norm = String(token).toLowerCase().trim();
+  return norm === 'all' || norm === 'main' || norm === 'main-leader';
+};
+
+const isRoomInRange = (roomNumber, roomStart, roomEnd) => {
+  if (!roomStart || !roomEnd || !roomNumber) return true;
+  const rDigits = parseInt(String(roomNumber).replace(/\D/g, ''), 10);
+  const sDigits = parseInt(String(roomStart).replace(/\D/g, ''), 10);
+  const eDigits = parseInt(String(roomEnd).replace(/\D/g, ''), 10);
+  if (!Number.isNaN(rDigits) && !Number.isNaN(sDigits) && !Number.isNaN(eDigits)) {
+    return rDigits >= sDigits && rDigits <= eDigits;
+  }
+  return String(roomNumber) >= String(roomStart) && String(roomNumber) <= String(roomEnd);
+};
+
 export const registrationService = {
   /**
    * Get registration link information and compute live room availability (< 2 capacity).
    */
   getLinkInfo: async (token) => {
+    const isAllToken = isMainLeaderToken(token);
+
     // 1. Try FastAPI backend first (public endpoint, never redirect on 401)
     try {
       const response = await apiClient(`/registration/${token}`, {
         skipAuthRedirect: true,
       });
       if (response && response.registration_token) {
-        return response;
+        const allAccess = Boolean(response.is_all_access) || isMainLeaderToken(response.registration_token);
+        return {
+          ...response,
+          scope_type: allAccess ? 'ALL' : 'WING',
+          is_all_access: allAccess,
+          allowed_floors: response.allowed_floors || (allAccess ? [4, 6] : [response.assigned_floor]),
+          available_rooms: (response.available_rooms || []).map((r) => ({
+            ...r,
+            floor_number: Number(r.floor_number ?? response.assigned_floor),
+          })),
+        };
       }
     } catch (err) {
       console.warn('[RegistrationService] FastAPI link info warning, checking Supabase/fallback:', err?.message);
     }
 
-    // 2. Try Supabase REST API
+    // 2. Main Leader ALL-floors/ALL-rooms link
+    if (isAllToken) {
+      const occupancyRows = await cloudSyncService.getRoomOccupancyRows(null);
+      const availableRooms = [];
+      [4, 6].forEach((floorNum) => {
+        const { start, end } = ALL_FLOOR_ROOM_RANGES[floorNum];
+        for (let r = start; r <= end; r++) {
+          const roomNum = String(r);
+          const count = occupancyRows.filter(
+            (s) =>
+              Number(s.floor_number) === floorNum &&
+              String(s.room_number).trim() === roomNum &&
+              s.registration_status !== 'REJECTED'
+          ).length;
+          availableRooms.push({
+            floor_number: floorNum,
+            room_number: roomNum,
+            occupied: count,
+            capacity: 2,
+            available_beds: Math.max(0, 2 - count),
+            is_available: count < 2,
+          });
+        }
+      });
+
+      return {
+        ...MAIN_LEADER_LINK,
+        registration_token: 'all',
+        available_rooms: availableRooms,
+      };
+    }
+
+    // 3. Try Supabase REST API for Wing Leader link
     let linkData = null;
     try {
       const res = await fetch(`${SUPABASE_URL}/rest/v1/registration_links?registration_token=eq.${token}&is_active=eq.true`, {
@@ -82,11 +167,11 @@ export const registrationService = {
       console.warn('[RegistrationService] Supabase link fetch warning:', sErr?.message);
     }
 
-    // 3. Fallback to mapped link definition
+    // 4. Fallback to mapped Wing Leader link definition
     if (!linkData) {
-      const normToken = token.toLowerCase();
+      const normToken = String(token).toLowerCase();
       linkData = FALLBACK_LINKS.find(
-        (l) => l.registration_token === normToken || normToken.includes(l.registration_token)
+        (l) => l.registration_token === normToken
       );
     }
 
@@ -117,6 +202,7 @@ export const registrationService = {
       ).length;
 
       return {
+        floor_number: Number(linkData.assigned_floor),
         room_number: roomNum,
         occupied: count,
         capacity: 2,
@@ -127,7 +213,10 @@ export const registrationService = {
 
     return {
       registration_token: linkData.registration_token,
-      assigned_floor: linkData.assigned_floor,
+      scope_type: 'WING',
+      is_all_access: false,
+      assigned_floor: Number(linkData.assigned_floor),
+      allowed_floors: [Number(linkData.assigned_floor)],
       room_start: linkData.room_start,
       room_end: linkData.room_end,
       wing_leader_name: linkData.wing_leader_name,
@@ -142,14 +231,27 @@ export const registrationService = {
   submitSelfRegistration: async (token, formData) => {
     // Validate link first
     const linkInfo = await registrationService.getLinkInfo(token);
-    
+    const selectedFloor = linkInfo.is_all_access
+      ? Number(formData.floor_number)
+      : Number(linkInfo.assigned_floor);
+
+    if (linkInfo.is_all_access && ![4, 6].includes(selectedFloor)) {
+      throw new Error('Please select a valid floor (Floor 4 or Floor 6).');
+    }
+
     // Check room availability (Max 2 capacity rule)
     const targetRoom = linkInfo.available_rooms.find(
-      (r) => String(r.room_number).trim() === String(formData.room_number).trim()
+      (r) =>
+        Number(r.floor_number ?? linkInfo.assigned_floor) === selectedFloor &&
+        String(r.room_number).trim() === String(formData.room_number).trim()
     );
 
     if (!targetRoom) {
-      throw new Error(`Room ${formData.room_number} is not assigned to this Wing Leader link.`);
+      throw new Error(
+        linkInfo.is_all_access
+          ? `Room ${formData.room_number} is not valid for Floor ${selectedFloor}.`
+          : `Room ${formData.room_number} is not assigned to this Wing Leader link.`
+      );
     }
 
     if (!targetRoom.is_available || targetRoom.occupied >= 2) {
@@ -158,7 +260,7 @@ export const registrationService = {
 
     const payload = {
       ...formData,
-      floor_number: Number(linkInfo.assigned_floor),
+      floor_number: selectedFloor,
       registration_status: 'PENDING',
       registered_via_link: token,
       registration_source: 'SELF_REGISTRATION',
@@ -220,8 +322,17 @@ export const registrationService = {
     const allStudents = await studentService.getAll();
     let pending = allStudents.filter((s) => s.registration_status === 'PENDING');
 
-    if (currentUser && currentUser.role === 'WING_LEADER' && currentUser.assigned_floor) {
-      pending = pending.filter((s) => Number(s.floor_number) === Number(currentUser.assigned_floor));
+    const role = (currentUser?.role || '').toUpperCase();
+    if (currentUser && role === 'WING_LEADER') {
+      const assignedFloor = currentUser.assigned_floor ?? currentUser.floor_number;
+      if (assignedFloor !== null && assignedFloor !== undefined) {
+        pending = pending.filter((s) => Number(s.floor_number) === Number(assignedFloor));
+      }
+      if (currentUser.room_start && currentUser.room_end) {
+        pending = pending.filter((s) =>
+          isRoomInRange(s.room_number, currentUser.room_start, currentUser.room_end)
+        );
+      }
     }
 
     return pending;
@@ -289,42 +400,59 @@ export const registrationService = {
    */
   getAllLinks: async () => {
     const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+    const mainLink = {
+      ...MAIN_LEADER_LINK,
+      shareable_url: `${baseUrl}/register/${MAIN_LEADER_LINK.registration_token}`,
+    };
+
     try {
       const res = await apiClient('/registration-links');
       if (Array.isArray(res) && res.length > 0) {
-        return res.map((l) => ({
-          ...l,
-          shareable_url: `${baseUrl}/register/${l.registration_token}`,
-        }));
+        const mapped = res.map((l) => {
+          const allAccess = Boolean(l.is_all_access) || isMainLeaderToken(l.registration_token);
+          return {
+            ...l,
+            scope_type: allAccess ? 'ALL' : 'WING',
+            is_all_access: allAccess,
+            shareable_url: `${baseUrl}/register/${l.registration_token}`,
+          };
+        });
+        const hasMain = mapped.some((l) => l.is_all_access);
+        return hasMain ? mapped : [mainLink, ...mapped];
       }
     } catch (err) {
       console.warn('[RegistrationService] FastAPI get links warning, using fallback links:', err?.message);
     }
 
-    return FALLBACK_LINKS.map((l) => ({
-      ...l,
-      shareable_url: `${baseUrl}/register/${l.registration_token}`,
-    }));
+    return [
+      mainLink,
+      ...FALLBACK_LINKS.map((l) => ({
+        ...l,
+        shareable_url: `${baseUrl}/register/${l.registration_token}`,
+      })),
+    ];
   },
 
   /**
-   * Get Wing Leader's unique shareable link.
+   * Get logged-in leader's role-based shareable link.
+   * - MAIN_LEADER (PriyankBhai, ShyamBhai) -> /register/all (All Floors 4 & 6, All Rooms 401-418 & 601-618)
+   * - WING_LEADER -> /register/wl-a|wl-b|wl-c|wl-d (Strictly locked to their assigned floor & rooms)
    */
   getMyLink: async (user = null) => {
     const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
-    try {
-      const res = await apiClient('/registration-links/my-link');
-      if (res && res.registration_token) {
-        return {
-          ...res,
-          shareable_url: `${baseUrl}/register/${res.registration_token}`,
-        };
-      }
-    } catch (err) {
-      console.warn('[RegistrationService] FastAPI get my link warning:', err?.message);
+    const role = (user?.role || '').toUpperCase();
+
+    if (role === 'MAIN_LEADER') {
+      return {
+        ...MAIN_LEADER_LINK,
+        wing_leader_name: user?.full_name
+          ? `${user.full_name} (Main Leader • All Floors)`
+          : MAIN_LEADER_LINK.wing_leader_name,
+        shareable_url: `${baseUrl}/register/${MAIN_LEADER_LINK.registration_token}`,
+      };
     }
 
-    const floor = user?.assigned_floor || user?.floor_number || 4;
+    const floor = Number(user?.assigned_floor ?? user?.floor_number ?? 4);
     const rStartNum = user?.room_start ? parseInt(String(user.room_start).replace(/\D/g, ''), 10) : null;
 
     let token = 'wl-a';
@@ -340,9 +468,12 @@ export const registrationService = {
 
     return {
       ...found,
+      scope_type: 'WING',
+      is_all_access: false,
       assigned_floor: floor,
       room_start: rStart,
       room_end: rEnd,
+      wing_leader_name: user?.full_name || found.wing_leader_name,
       shareable_url: `${baseUrl}/register/${found.registration_token}`,
     };
   },

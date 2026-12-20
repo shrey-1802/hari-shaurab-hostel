@@ -14,6 +14,27 @@ from app.services.audit_service import AuditService
 from app.services.notification_service import NotificationService
 
 
+ALL_FLOOR_ROOM_RANGES = {
+    4: (401, 418),
+    6: (601, 618),
+}
+
+
+def _is_main_leader_token(token: str) -> bool:
+    return (token or "").strip().lower() in {"all", "main", "main-leader"}
+
+
+def _is_room_in_range(room_num: str, room_start: Optional[str], room_end: Optional[str]) -> bool:
+    if not room_start or not room_end or not room_num:
+        return True
+    r_digits = "".join(filter(str.isdigit, str(room_num)))
+    s_digits = "".join(filter(str.isdigit, str(room_start)))
+    e_digits = "".join(filter(str.isdigit, str(room_end)))
+    if r_digits and s_digits and e_digits:
+        return int(s_digits) <= int(r_digits) <= int(e_digits)
+    return str(room_start) <= str(room_num) <= str(room_end)
+
+
 class RegistrationService:
     def __init__(self, db: AsyncSession):
         self.db = db
@@ -24,9 +45,39 @@ class RegistrationService:
 
     async def get_link_info(self, token: str) -> Dict:
         """
-        Validate registration token and return assigned floor, leader info,
+        Validate registration token and return role-based floor/room scope
         and allowed rooms with live capacity & availability info (< 2 capacity).
+        - 'all' / 'main' / 'main-leader': Main Leader link (Floor 4: 401-418 & Floor 6: 601-618)
+        - 'wl-a' .. 'wl-d': Wing Leader link (locked to assigned floor & room range)
         """
+        if _is_main_leader_token(token):
+            available_rooms = []
+            for floor_num, (start_num, end_num) in ALL_FLOOR_ROOM_RANGES.items():
+                for r in range(start_num, end_num + 1):
+                    room_str = str(r)
+                    occupied = await self.repo.count_room_occupancy(floor_num, room_str)
+                    available_rooms.append({
+                        "floor_number": floor_num,
+                        "room_number": room_str,
+                        "occupied": occupied,
+                        "capacity": 2,
+                        "available_beds": max(0, 2 - occupied),
+                        "is_available": occupied < 2,
+                    })
+
+            return {
+                "registration_token": "all",
+                "scope_type": "ALL",
+                "is_all_access": True,
+                "assigned_floor": None,
+                "allowed_floors": [4, 6],
+                "room_start": None,
+                "room_end": None,
+                "wing_leader_name": "Main Leader (All Floors: PriyankBhai & ShyamBhai)",
+                "is_active": True,
+                "available_rooms": available_rooms,
+            }
+
         link = await self.repo.get_by_token(token)
         if not link:
             raise NotFoundError(f"Registration link with token '{token}' not found or inactive.")
@@ -48,6 +99,7 @@ class RegistrationService:
             available_beds = max(0, 2 - occupied)
             is_available = occupied < 2
             available_rooms.append({
+                "floor_number": link.assigned_floor,
                 "room_number": room_num,
                 "occupied": occupied,
                 "capacity": 2,
@@ -57,7 +109,10 @@ class RegistrationService:
 
         return {
             "registration_token": link.registration_token,
+            "scope_type": "WING",
+            "is_all_access": False,
             "assigned_floor": link.assigned_floor,
+            "allowed_floors": [link.assigned_floor],
             "room_start": link.room_start,
             "room_end": link.room_end,
             "wing_leader_name": link.wing_leader_name,
@@ -72,36 +127,50 @@ class RegistrationService:
         ip_address: Optional[str] = None,
     ) -> Student:
         """
-        Create student self-registration record via shareable Wing Leader link.
-        Automatically assigns floor, enforces room capacity < 2, sets status to PENDING,
-        notifies Wing Leader, and records audit log.
+        Create student self-registration record via shareable role-based link.
+        - Main Leader link ('all'): allows Floor 4 or Floor 6 and any room in range.
+        - Wing Leader link: auto-assigns floor and restricts rooms strictly to assigned range.
+        Enforces room capacity < 2, sets status to PENDING, notifies leader, and records audit log.
         """
-        link = await self.repo.get_by_token(token)
-        if not link:
-            raise NotFoundError(f"Registration link '{token}' is invalid or expired.")
-
         room_num = str(data["room_number"]).strip()
 
-        # Enforce Room Restriction (Rule 3): Room must be within wing leader's assigned rooms
-        try:
-            r_val = int("".join(filter(str.isdigit, room_num)))
-            start_val = int("".join(filter(str.isdigit, link.room_start)))
-            end_val = int("".join(filter(str.isdigit, link.room_end)))
-            if not (start_val <= r_val <= end_val):
+        if _is_main_leader_token(token):
+            raw_floor = data.get("floor_number")
+            if raw_floor is None:
+                raise BadRequestError("Please select a floor (Floor 4 or Floor 6).")
+            assigned_floor = int(raw_floor)
+            if assigned_floor not in ALL_FLOOR_ROOM_RANGES:
+                raise BadRequestError("Invalid floor number. Allowed floors are 4 and 6.")
+
+            start_val, end_val = ALL_FLOOR_ROOM_RANGES[assigned_floor]
+            if not _is_room_in_range(room_num, str(start_val), str(end_val)):
+                raise BadRequestError(
+                    f"Room {room_num} is outside the valid range ({start_val}–{end_val}) for Floor {assigned_floor}."
+                )
+
+            link = None
+            target_token = "all"
+            owner_leader_id = None
+        else:
+            link = await self.repo.get_by_token(token)
+            if not link:
+                raise NotFoundError(f"Registration link '{token}' is invalid or expired.")
+
+            assigned_floor = link.assigned_floor
+            target_token = token
+            owner_leader_id = link.wing_leader_id
+
+            # Enforce Room Restriction (Rule 3): Room must be within wing leader's assigned rooms
+            if not _is_room_in_range(room_num, link.room_start, link.room_end):
                 raise BadRequestError(
                     f"Room {room_num} is outside the allowed range ({link.room_start}–{link.room_end}) for this registration link."
                 )
-        except ValueError:
-            if not (link.room_start <= room_num <= link.room_end):
-                raise BadRequestError(
-                    f"Room {room_num} is outside the allowed range for this registration link."
-                )
 
         # Enforce Room Capacity Rule (Rule 4 & 5): Max 2 students per room
-        current_occupants = await self.repo.count_room_occupancy(link.assigned_floor, room_num)
+        current_occupants = await self.repo.count_room_occupancy(assigned_floor, room_num)
         if current_occupants >= 2:
             raise ConflictError(
-                f"Room {room_num} on Floor {link.assigned_floor} is already full (maximum 2 students allowed per room)."
+                f"Room {room_num} on Floor {assigned_floor} is already full (maximum 2 students allowed per room)."
             )
 
         # Check duplicate student number
@@ -109,7 +178,7 @@ class RegistrationService:
         if existing:
             raise ConflictError(f"Student number '{data['student_number']}' already registered in the system.")
 
-        # Create student with auto-filled & locked fields
+        # Create student with role-enforced floor & room
         student = Student(
             full_name=data["full_name"],
             date_of_birth=data["date_of_birth"],
@@ -126,29 +195,29 @@ class RegistrationService:
             hobby=data.get("hobby"),
             hostel_friends=data.get("hostel_friends"),
             non_hostel_friends=data.get("non_hostel_friends"),
-            floor_number=link.assigned_floor,  # AUTO-ASSIGNED FLOOR (Rule 1 & 2)
+            floor_number=assigned_floor,
             room_number=room_num,
             profile_picture_url=data.get("profile_picture_url"),
             registration_status=RegistrationStatus.PENDING.value,
-            registered_via_link=token,
+            registered_via_link=target_token,
             registration_source="SELF_REGISTRATION",
-            created_by=link.wing_leader_id,
+            created_by=owner_leader_id,
         )
 
         student = await self.student_repo.create(student)
 
         # Audit log (Rule 10)
         await self.audit_service.log(
-            user_id=link.wing_leader_id,
+            user_id=owner_leader_id,
             action=AuditAction.CREATE_STUDENT_REGISTRATION,
-            description=f"Student self-registration submitted: {student.full_name} for Room {student.room_number} (Floor {student.floor_number})",
+            description=f"Student self-registration submitted: {student.full_name} for Room {student.room_number} (Floor {student.floor_number}) via link '{target_token}'",
             ip_address=ip_address,
         )
 
-        # Notify Wing Leader (Rule 7)
-        if link.wing_leader_id:
+        # Notify Wing Leader if submitted via a wing link (Rule 7)
+        if owner_leader_id:
             await self.notification_service.create_notification(
-                recipient_id=link.wing_leader_id,
+                recipient_id=owner_leader_id,
                 notification_type=NotificationType.STUDENT_REGISTRATION_REQUEST,
                 title="New Student Registration Request",
                 message=f"Name: {student.full_name} | Room: {student.room_number} (Floor {student.floor_number}) | Status: Pending Approval",
@@ -196,10 +265,14 @@ class RegistrationService:
         if student.registration_status == RegistrationStatus.APPROVED.value:
             return student
 
-        # Verify access permission for Wing Leader
+        # Verify access permission for Wing Leader (floor + room range)
         if user_role not in [UserRole.MAIN_LEADER.value, UserRole.MAIN_LEADER]:
             if user_floor is not None and student.floor_number != user_floor:
                 raise FloorAccessError(f"Access denied: You only manage Floor {user_floor}")
+            if room_start and room_end and not _is_room_in_range(student.room_number, room_start, room_end):
+                raise RoomAccessError(
+                    f"Access denied: You only manage rooms {room_start}–{room_end} on Floor {user_floor}"
+                )
 
         # Check room capacity rule again before approval
         occupants = await self.repo.count_room_occupancy(student.floor_number, student.room_number)
@@ -240,10 +313,14 @@ class RegistrationService:
         if not student:
             raise NotFoundError("Student registration")
 
-        # Verify access permission
+        # Verify access permission (floor + room range)
         if user_role not in [UserRole.MAIN_LEADER.value, UserRole.MAIN_LEADER]:
             if user_floor is not None and student.floor_number != user_floor:
                 raise FloorAccessError(f"Access denied: You only manage Floor {user_floor}")
+            if room_start and room_end and not _is_room_in_range(student.room_number, room_start, room_end):
+                raise RoomAccessError(
+                    f"Access denied: You only manage rooms {room_start}–{room_end} on Floor {user_floor}"
+                )
 
         student.registration_status = RegistrationStatus.REJECTED.value
         student.approved_by = approver_id
@@ -261,6 +338,6 @@ class RegistrationService:
 
         return student
 
-    async def get_all_links() -> List[RegistrationLink]:
+    async def get_all_links(self) -> List[RegistrationLink]:
         """List all registration links."""
         return await self.repo.get_all()

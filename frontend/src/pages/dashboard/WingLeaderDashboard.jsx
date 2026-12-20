@@ -98,8 +98,12 @@ export const WingLeaderDashboard = () => {
       {/* Pending Student Registrations Review Section */}
       <PendingRegistrationsList onStatusChange={fetchStudents} />
 
-      {/* Live Room Occupancy Widget */}
-      <RoomOccupancyWidget floorFilter={assignedFloor} />
+      {/* Live Room Occupancy Widget (Strictly scoped to allotted rooms) */}
+      <RoomOccupancyWidget
+        floorFilter={assignedFloor}
+        roomStart={user?.room_start}
+        roomEnd={user?.room_end}
+      />
 
       {/* Birthday Alert Section for Floor */}
       <BirthdayDashboardSection />

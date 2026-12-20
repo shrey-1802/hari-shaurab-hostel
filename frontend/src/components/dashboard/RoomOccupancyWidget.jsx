@@ -5,20 +5,30 @@ import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Building2, BedDouble, AlertCircle, CheckCircle2, RefreshCw } from 'lucide-react';
 
-export const RoomOccupancyWidget = ({ floorFilter = null }) => {
-  const { visibleStudents, students } = useStudents();
+export const RoomOccupancyWidget = ({ floorFilter = null, roomStart = null, roomEnd = null }) => {
+  const { visibleStudents, students, isRoomInScope } = useStudents();
   const [occupancyMap, setOccupancyMap] = useState({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     calculateOccupancy();
-  }, [visibleStudents, students, floorFilter]);
+  }, [visibleStudents, students, floorFilter, roomStart, roomEnd]);
 
   const calculateOccupancy = async () => {
     setLoading(true);
     try {
       const data = await studentService.getOccupancy(floorFilter);
-      setOccupancyMap(data);
+      if (roomStart && roomEnd) {
+        const filtered = {};
+        Object.entries(data).forEach(([k, v]) => {
+          if (isRoomInScope(v.room_number, roomStart, roomEnd)) {
+            filtered[k] = v;
+          }
+        });
+        setOccupancyMap(filtered);
+      } else {
+        setOccupancyMap(data);
+      }
     } catch (err) {
       console.warn('Failed to calculate occupancy map:', err);
     } finally {

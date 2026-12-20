@@ -52,6 +52,7 @@ export const StudentSelfRegistrationPage = () => {
     hobby: '',
     hostel_friends: '',
     non_hostel_friends: '',
+    floor_number: '',
     room_number: '',
     profile_picture_url: '',
   });
@@ -68,10 +69,24 @@ export const StudentSelfRegistrationPage = () => {
     try {
       const info = await registrationService.getLinkInfo(token);
       setLinkInfo(info);
-      // Auto select first available room if available
-      const avail = info.available_rooms.find((r) => r.is_available);
-      if (avail) {
-        setFormData((prev) => ({ ...prev, room_number: avail.room_number }));
+      if (info.is_all_access) {
+        const defaultFloor = (info.allowed_floors && info.allowed_floors[0]) || 4;
+        const floorRooms = (info.available_rooms || []).filter(
+          (r) => Number(r.floor_number) === Number(defaultFloor)
+        );
+        const avail = floorRooms.find((r) => r.is_available);
+        setFormData((prev) => ({
+          ...prev,
+          floor_number: defaultFloor,
+          room_number: avail ? avail.room_number : '',
+        }));
+      } else {
+        const avail = (info.available_rooms || []).find((r) => r.is_available);
+        setFormData((prev) => ({
+          ...prev,
+          floor_number: Number(info.assigned_floor),
+          room_number: avail ? avail.room_number : '',
+        }));
       }
     } catch (err) {
       setError(err.message || 'Invalid or expired registration link.');
@@ -79,6 +94,27 @@ export const StudentSelfRegistrationPage = () => {
       setLoading(false);
     }
   };
+
+  const handleFloorChange = (newFloor) => {
+    const floorNum = Number(newFloor);
+    const floorRooms = (linkInfo?.available_rooms || []).filter(
+      (r) => Number(r.floor_number) === floorNum
+    );
+    const avail = floorRooms.find((r) => r.is_available);
+    setFormData((prev) => ({
+      ...prev,
+      floor_number: floorNum,
+      room_number: avail ? avail.room_number : '',
+    }));
+  };
+
+  const activeFloor = linkInfo?.is_all_access
+    ? Number(formData.floor_number || 4)
+    : Number(linkInfo?.assigned_floor || 4);
+
+  const visibleRooms = (linkInfo?.available_rooms || []).filter((r) =>
+    linkInfo?.is_all_access ? Number(r.floor_number) === activeFloor : true
+  );
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -167,6 +203,7 @@ export const StudentSelfRegistrationPage = () => {
 
       await registrationService.submitSelfRegistration(token, {
         ...formData,
+        floor_number: activeFloor,
         study_year: Number(formData.study_year),
         semester_cgpas: cleanedCgpas,
         semester_result: summaryResult,
@@ -233,7 +270,7 @@ export const StudentSelfRegistrationPage = () => {
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-3">Welcome to Hari-Saurabh!</h2>
             <p className="text-sm text-slate-300 mt-2">
-              Your self-registration request for <strong className="text-amber-400">Room {formData.room_number}</strong> (Floor {linkInfo.assigned_floor}) has been received.
+              Your self-registration request for <strong className="text-amber-400">Room {formData.room_number}</strong> (Floor {activeFloor}) has been received.
             </p>
           </div>
 
@@ -256,7 +293,7 @@ export const StudentSelfRegistrationPage = () => {
             )}
             <div className="flex items-center justify-between gap-2 text-xs border-b border-slate-700/60 pb-2">
               <span className="text-slate-400">Assigned Floor</span>
-              <span className="font-bold text-amber-400">Floor {linkInfo.assigned_floor}</span>
+              <span className="font-bold text-amber-400">Floor {activeFloor}</span>
             </div>
             <div className="flex items-center justify-between gap-2 text-xs border-b border-slate-700/60 pb-2">
               <span className="text-slate-400">Assigned Room</span>
@@ -300,7 +337,9 @@ export const StudentSelfRegistrationPage = () => {
                 Hari-Saurabh Hostel Admission
               </h1>
               <p className="text-slate-900/90 text-xs sm:text-sm max-w-xl font-medium">
-                Fill your personal, academic, and social profile. Your room assignment is locked to your Wing Leader&apos;s assigned floor.
+                {linkInfo.is_all_access
+                  ? 'Fill your personal, academic, and social profile. Select Floor 4 or Floor 6 and choose any available room.'
+                  : `Fill your personal, academic, and social profile. Your room assignment is locked to Floor ${linkInfo.assigned_floor} (Rooms ${linkInfo.room_start}–${linkInfo.room_end}).`}
               </p>
             </div>
 
@@ -309,7 +348,9 @@ export const StudentSelfRegistrationPage = () => {
               <div className="font-extrabold text-sm text-slate-950">{linkInfo.wing_leader_name}</div>
               <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950 text-amber-400 text-xs font-extrabold">
                 <Lock className="w-3.5 h-3.5 shrink-0" />
-                Floor {linkInfo.assigned_floor} Locked
+                {linkInfo.is_all_access
+                  ? 'All Floors Open (4 & 6)'
+                  : `Floor ${linkInfo.assigned_floor} • ${linkInfo.room_start}–${linkInfo.room_end}`}
               </div>
             </div>
           </div>
@@ -329,18 +370,38 @@ export const StudentSelfRegistrationPage = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-              {/* Auto-Filled Floor (Locked) */}
+              {/* Floor Selector (Open for Main Leader link, Locked for Wing Leader link) */}
               <div className="space-y-2">
                 <label className="text-xs font-bold text-slate-300 flex flex-wrap items-center justify-between gap-1">
-                  <span>Assigned Floor Number</span>
-                  <span className="text-amber-400 text-[11px] font-semibold flex items-center gap-1">
-                    <Lock className="w-3 h-3 shrink-0" /> Auto-Assigned & Locked
-                  </span>
+                  <span>{linkInfo.is_all_access ? 'Select Floor Number *' : 'Assigned Floor Number'}</span>
+                  {linkInfo.is_all_access ? (
+                    <span className="text-emerald-400 text-[11px] font-semibold">All Floors Allowed</span>
+                  ) : (
+                    <span className="text-amber-400 text-[11px] font-semibold flex items-center gap-1">
+                      <Lock className="w-3 h-3 shrink-0" /> Auto-Assigned &amp; Locked
+                    </span>
+                  )}
                 </label>
-                <div className="w-full min-h-[48px] sm:min-h-[52px] py-2.5 px-3.5 sm:px-4 rounded-xl bg-slate-800/80 border border-amber-500/40 text-amber-300 font-extrabold flex flex-wrap items-center justify-between gap-1 text-sm shadow-inner">
-                  <span>Floor {linkInfo.assigned_floor}</span>
-                  <span className="text-[11px] sm:text-xs font-normal text-slate-400">(Cannot be modified)</span>
-                </div>
+                {linkInfo.is_all_access ? (
+                  <select
+                    name="floor_number"
+                    value={activeFloor}
+                    onChange={(e) => handleFloorChange(e.target.value)}
+                    required
+                    className="w-full h-12 sm:h-[52px] px-3.5 sm:px-4 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold text-base sm:text-sm focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/20 transition-colors"
+                  >
+                    {(linkInfo.allowed_floors || [4, 6]).map((f) => (
+                      <option key={f} value={f}>
+                        Floor {f} Wing
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="w-full min-h-[48px] sm:min-h-[52px] py-2.5 px-3.5 sm:px-4 rounded-xl bg-slate-800/80 border border-amber-500/40 text-amber-300 font-extrabold flex flex-wrap items-center justify-between gap-1 text-sm shadow-inner">
+                    <span>Floor {linkInfo.assigned_floor}</span>
+                    <span className="text-[11px] sm:text-xs font-normal text-slate-400">(Cannot be modified)</span>
+                  </div>
+                )}
               </div>
 
               {/* Room Selection Dropdown */}
@@ -357,9 +418,9 @@ export const StudentSelfRegistrationPage = () => {
                   className="w-full h-12 sm:h-[52px] px-3.5 sm:px-4 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold text-base sm:text-sm focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/20 transition-colors"
                 >
                   <option value="" disabled>-- Select Assigned Room --</option>
-                  {linkInfo.available_rooms.map((room) => (
+                  {visibleRooms.map((room) => (
                     <option
-                      key={room.room_number}
+                      key={`${room.floor_number}-${room.room_number}`}
                       value={room.room_number}
                       disabled={!room.is_available}
                     >
@@ -372,11 +433,15 @@ export const StudentSelfRegistrationPage = () => {
 
             {/* Room Availability Pill List */}
             <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-950/60 border border-slate-800/80 space-y-2">
-              <div className="text-xs font-bold text-slate-400">Wing Leader Allowed Rooms & Live Availability:</div>
+              <div className="text-xs font-bold text-slate-400">
+                {linkInfo.is_all_access
+                  ? `Floor ${activeFloor} Rooms & Live Availability:`
+                  : 'Wing Leader Allowed Rooms & Live Availability:'}
+              </div>
               <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-                {linkInfo.available_rooms.map((r) => (
+                {visibleRooms.map((r) => (
                   <div
-                    key={r.room_number}
+                    key={`${r.floor_number}-${r.room_number}`}
                     className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-between sm:justify-start gap-1.5 border ${
                       r.is_available
                         ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'

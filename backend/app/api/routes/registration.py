@@ -149,28 +149,48 @@ async def reject_student_registration(
 
 @router.get(
     "/registration-links",
-    summary="Get all Wing Leader registration links",
+    summary="Get all role-based registration links",
 )
 async def get_all_registration_links(
+    request: Request,
     current_user: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Protected endpoint. View registration links mapped to Wing Leaders.
+    Protected endpoint. View registration links mapped by leader role.
+    Includes the Main Leader 'all' link (Floors 4 & 6) plus all Wing Leader links.
     """
     service = RegistrationService(db)
     repo = service.repo
     links = await repo.get_all()
-    
-    origin = "http://localhost:5173"
-    result = []
+
+    origin = request.headers.get("origin") or "http://localhost:3000"
+    result = [
+        {
+            "id": None,
+            "wing_leader_id": None,
+            "wing_leader_name": "Main Leader (All Floors: PriyankBhai & ShyamBhai)",
+            "registration_token": "all",
+            "scope_type": "ALL",
+            "is_all_access": True,
+            "assigned_floor": None,
+            "allowed_floors": [4, 6],
+            "room_start": None,
+            "room_end": None,
+            "is_active": True,
+            "shareable_url": f"{origin}/register/all",
+        }
+    ]
     for l in links:
         result.append({
             "id": l.id,
             "wing_leader_id": l.wing_leader_id,
             "wing_leader_name": l.wing_leader_name,
             "registration_token": l.registration_token,
+            "scope_type": "WING",
+            "is_all_access": False,
             "assigned_floor": l.assigned_floor,
+            "allowed_floors": [l.assigned_floor],
             "room_start": l.room_start,
             "room_end": l.room_end,
             "is_active": l.is_active,
@@ -182,15 +202,34 @@ async def get_all_registration_links(
 
 @router.get(
     "/registration-links/my-link",
-    summary="Get logged-in Wing Leader's unique registration link",
+    summary="Get logged-in leader's role-based registration link",
 )
 async def get_my_registration_link(
+    request: Request,
     current_user: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Protected endpoint for Wing Leader to view and copy their unique registration link.
+    Protected endpoint returning the logged-in leader's shareable registration link:
+    - MAIN_LEADER -> /register/all (Floors 4 & 6, all rooms)
+    - WING_LEADER -> /register/wl-a|wl-b|wl-c|wl-d (strictly assigned floor & rooms)
     """
+    origin = request.headers.get("origin") or "http://localhost:3000"
+
+    if current_user.is_main_leader:
+        return {
+            "wing_leader_name": "Main Leader (All Floors: PriyankBhai & ShyamBhai)",
+            "registration_token": "all",
+            "scope_type": "ALL",
+            "is_all_access": True,
+            "assigned_floor": None,
+            "allowed_floors": [4, 6],
+            "room_start": None,
+            "room_end": None,
+            "is_active": True,
+            "shareable_url": f"{origin}/register/all",
+        }
+
     service = RegistrationService(db)
     repo = service.repo
 
@@ -204,21 +243,24 @@ async def get_my_registration_link(
                 break
 
     if not link:
-        # Fallback default token mapping based on floor / email
-        token_map = {
-            4: "wl-a",
-            6: "wl-c",
-        }
-        tok = token_map.get(current_user.floor_number, "wl-a")
+        r_start_num = int("".join(filter(str.isdigit, str(current_user.room_start or "0"))) or 0)
+        if current_user.floor_number == 4:
+            tok = "wl-b" if r_start_num >= 410 else "wl-a"
+        elif current_user.floor_number == 6:
+            tok = "wl-d" if r_start_num >= 610 else "wl-c"
+        else:
+            tok = "wl-a"
         link = await repo.get_by_token(tok)
 
-    origin = "http://localhost:5173"
     if link:
         return {
             "id": link.id,
             "wing_leader_name": link.wing_leader_name,
             "registration_token": link.registration_token,
+            "scope_type": "WING",
+            "is_all_access": False,
             "assigned_floor": link.assigned_floor,
+            "allowed_floors": [link.assigned_floor],
             "room_start": link.room_start,
             "room_end": link.room_end,
             "is_active": link.is_active,
@@ -227,6 +269,11 @@ async def get_my_registration_link(
 
     return {
         "registration_token": "wl-a",
+        "scope_type": "WING",
+        "is_all_access": False,
         "assigned_floor": current_user.floor_number or 4,
+        "allowed_floors": [current_user.floor_number or 4],
+        "room_start": current_user.room_start,
+        "room_end": current_user.room_end,
         "shareable_url": f"{origin}/register/wl-a",
     }

@@ -6,6 +6,7 @@ import re
 
 
 class RoomAvailabilityInfo(BaseModel):
+    floor_number: Optional[int] = None
     room_number: str
     occupied: int
     capacity: int = 2
@@ -15,9 +16,12 @@ class RoomAvailabilityInfo(BaseModel):
 
 class RegistrationLinkInfoResponse(BaseModel):
     registration_token: str
-    assigned_floor: int
-    room_start: str
-    room_end: str
+    scope_type: str = "WING"
+    is_all_access: bool = False
+    assigned_floor: Optional[int] = None
+    allowed_floors: List[int] = []
+    room_start: Optional[str] = None
+    room_end: Optional[str] = None
     wing_leader_name: str
     is_active: bool
     available_rooms: List[RoomAvailabilityInfo]
@@ -39,6 +43,7 @@ class StudentSelfRegistrationCreate(BaseModel):
     hobby: Optional[str] = None
     hostel_friends: Optional[str] = None
     non_hostel_friends: Optional[str] = None
+    floor_number: Optional[int] = None
     room_number: str = Field(..., min_length=1, max_length=50)
     profile_picture_url: Optional[str] = None
 
