@@ -7,30 +7,42 @@ export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const setToken = (token) => localStorage.setItem(TOKEN_KEY, token);
 export const removeToken = () => localStorage.removeItem(TOKEN_KEY);
 
+const isPublicRoute = () => {
+  if (typeof window === 'undefined') return false;
+  const path = window.location.pathname || '/';
+  return (
+    path === '/' ||
+    path === '/login' ||
+    path === '/forgot-password' ||
+    path.startsWith('/register/')
+  );
+};
+
 /**
- * Universal Fetch Client configured for Render Backend API
+ * Universal Fetch Client configured for Backend API
  */
 export const apiClient = async (endpoint, options = {}) => {
+  const { skipAuthRedirect = false, headers: customHeaders, ...fetchOptions } = options;
   const token = getToken();
   
   const headers = {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...options.headers,
+    ...customHeaders,
   };
 
   const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
 
   try {
     const response = await fetch(url, {
-      ...options,
+      ...fetchOptions,
       headers,
     });
 
     if (response.status === 401) {
       removeToken();
-      // Only redirect if not already on login or landing page
-      if (window.location.pathname !== '/' && window.location.pathname !== '/login') {
+      // Never redirect unauthenticated visitors away from public pages (e.g. /register/:token)
+      if (!skipAuthRedirect && !isPublicRoute()) {
         window.location.href = '/login';
       }
     }

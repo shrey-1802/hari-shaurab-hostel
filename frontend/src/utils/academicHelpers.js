@@ -1,5 +1,12 @@
 /**
- * Helpers for Study Year, Semester CGPA mapping, and Son of Ambrish status.
+ * Helpers for Study Year, Cumulative Semester CGPA mapping, and Son of Ambrish status.
+ *
+ * Cumulative rule:
+ * - 1st Year -> Sem 1, 2
+ * - 2nd Year -> Sem 1, 2 (1st Year) + Sem 3, 4 (2nd Year)
+ * - 3rd Year -> Sem 1–4 (Last 2 Years) + Sem 5, 6 (3rd Year)
+ * - 4th Year -> Sem 1–6 (Last 3 Years) + Sem 7, 8 (4th Year)
+ * - 5th Year -> Sem 1–8 (Last 4 Years) + Sem 9, 10 (5th Year)
  */
 
 export const STUDY_YEARS = [
@@ -10,19 +17,41 @@ export const STUDY_YEARS = [
   { value: 5, label: '5th Year', shortLabel: 'Year 5', semesters: [9, 10] },
 ];
 
+const formatSemesterMeta = (num) => ({
+  key: `sem${num}`,
+  number: num,
+  label: `Semester ${num}`,
+  shortLabel: `Sem ${num}`,
+});
+
 /**
- * Returns semester metadata objects for the selected study year.
- * e.g., Year 1 -> [{ key: 'sem1', number: 1, label: 'Semester 1' }, { key: 'sem2', number: 2, label: 'Semester 2' }]
+ * Returns ALL semester metadata objects up to and including the selected study year.
+ * e.g., Year 3 -> Sem 1, Sem 2, Sem 3, Sem 4, Sem 5, Sem 6
  */
 export const getSemestersForYear = (year) => {
   const numericYear = Number(year);
-  const match = STUDY_YEARS.find((y) => y.value === numericYear);
-  if (!match) return [];
-  return match.semesters.map((num) => ({
-    key: `sem${num}`,
-    number: num,
-    label: `Semester ${num}`,
-    shortLabel: `Sem ${num}`,
+  if (!numericYear || numericYear < 1) return [];
+  const eligibleYears = STUDY_YEARS.filter((y) => y.value <= numericYear);
+  return eligibleYears.flatMap((y) => y.semesters.map(formatSemesterMeta));
+};
+
+/**
+ * Returns semester metadata grouped by year up to the selected study year.
+ * e.g., Year 3 -> [
+ *   { year: 1, label: '1st Year', isCurrent: false, semesters: [Sem 1, Sem 2] },
+ *   { year: 2, label: '2nd Year', isCurrent: false, semesters: [Sem 3, Sem 4] },
+ *   { year: 3, label: '3rd Year', isCurrent: true,  semesters: [Sem 5, Sem 6] },
+ * ]
+ */
+export const getSemesterGroupsForYear = (year) => {
+  const numericYear = Number(year);
+  if (!numericYear || numericYear < 1) return [];
+  return STUDY_YEARS.filter((y) => y.value <= numericYear).map((y) => ({
+    year: y.value,
+    label: y.label,
+    shortLabel: y.shortLabel,
+    isCurrent: y.value === numericYear,
+    semesters: y.semesters.map(formatSemesterMeta),
   }));
 };
 
@@ -49,7 +78,7 @@ export const parseSemesterCgpas = (value) => {
 };
 
 /**
- * Filter semester CGPAs to only keep non-empty values for the active study year.
+ * Filter semester CGPAs to keep non-empty values for all semesters up to the active study year.
  */
 export const cleanSemesterCgpasForYear = (studyYear, semesterCgpas = {}) => {
   const parsed = parseSemesterCgpas(semesterCgpas);
@@ -67,8 +96,10 @@ export const cleanSemesterCgpasForYear = (studyYear, semesterCgpas = {}) => {
 };
 
 /**
- * Validate semester CGPA values (optional; if entered, must be numeric between 0 and 10).
- * Returns an error message string, or null if valid.
+ * Validate semester CGPA values for all semesters up to the selected study year.
+ * - Previous years' semesters are marked as recommended/required for record completeness;
+ *   Wait: keep optional? Let's validate numeric range 0..10 for all entered values.
+ *   We also check completeness separately via getMissingPreviousYearSemesters().
  */
 export const validateSemesterCgpas = (studyYear, semesterCgpas = {}) => {
   const sems = getSemestersForYear(studyYear);
@@ -87,15 +118,11 @@ export const validateSemesterCgpas = (studyYear, semesterCgpas = {}) => {
 };
 
 /**
- * Compute average CGPA across entered semesters for the selected year.
- * Returns formatted string (e.g. "8.65") or null if none entered.
+ * Compute average CGPA for a specific list of semester keys.
  */
-export const calculateYearAverageCgpa = (studyYear, semesterCgpas = {}) => {
-  const sems = getSemestersForYear(studyYear);
-  if (!sems.length) return null;
-
+export const calculateAverageForSemesters = (semesters = [], semesterCgpas = {}) => {
   const parsed = parseSemesterCgpas(semesterCgpas);
-  const validValues = sems
+  const validValues = semesters
     .map((sem) => parsed[sem.key])
     .filter((v) => v !== undefined && v !== null && String(v).trim() !== '')
     .map((v) => Number(v))
@@ -107,8 +134,17 @@ export const calculateYearAverageCgpa = (studyYear, semesterCgpas = {}) => {
 };
 
 /**
+ * Compute cumulative average CGPA across all entered semesters up to the selected year.
+ */
+export const calculateYearAverageCgpa = (studyYear, semesterCgpas = {}) => {
+  const sems = getSemestersForYear(studyYear);
+  if (!sems.length) return null;
+  return calculateAverageForSemesters(sems, semesterCgpas);
+};
+
+/**
  * Build a readable summary string for the legacy `semester_result` column.
- * e.g. "2nd Year | Sem 3: 8.5, Sem 4: 8.9"
+ * e.g. "3rd Year | Sem 1: 8.1, Sem 2: 8.4, Sem 3: 8.5, Sem 4: 8.8"
  */
 export const formatSemesterResultSummary = (studyYear, semesterCgpas = {}, fallback = '') => {
   const yearLabel = getStudyYearLabel(studyYear);

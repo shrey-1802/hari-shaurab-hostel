@@ -155,6 +155,33 @@ export const cloudSyncService = {
   },
 
   /**
+   * Fetch minimal room occupancy rows (floor, room, status only — no personal data)
+   * for public student self-registration availability checks.
+   */
+  getRoomOccupancyRows: async (floor = null) => {
+    try {
+      const floorQuery = floor !== null && floor !== undefined ? `&floor_number=eq.${Number(floor)}` : '';
+      const response = await fetch(
+        `${SUPABASE_URL}/rest/v1/students?select=floor_number,room_number,registration_status${floorQuery}`,
+        {
+          method: 'GET',
+          headers: getHeaders(),
+        }
+      );
+
+      if (response.ok) {
+        const data = await response.json();
+        if (Array.isArray(data)) {
+          return data;
+        }
+      }
+    } catch (error) {
+      console.warn('[CloudSync] Occupancy fetch warning:', error?.message);
+    }
+    return [];
+  },
+
+  /**
    * Add a new student to Supabase Cloud Database (100% Online Persistence)
    */
   addStudent: async (student) => {

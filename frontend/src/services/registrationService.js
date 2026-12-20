@@ -53,9 +53,11 @@ export const registrationService = {
    * Get registration link information and compute live room availability (< 2 capacity).
    */
   getLinkInfo: async (token) => {
-    // 1. Try FastAPI backend first
+    // 1. Try FastAPI backend first (public endpoint, never redirect on 401)
     try {
-      const response = await apiClient(`/registration/${token}`);
+      const response = await apiClient(`/registration/${token}`, {
+        skipAuthRedirect: true,
+      });
       if (response && response.registration_token) {
         return response;
       }
@@ -92,8 +94,8 @@ export const registrationService = {
       throw new Error(`Registration link '${token}' is invalid or expired.`);
     }
 
-    // Calculate room occupancy from existing students list (Max 2 capacity rule)
-    const allStudents = await studentService.getAll();
+    // Calculate room occupancy from minimal public occupancy rows (Max 2 capacity rule, no private student info)
+    const occupancyRows = await cloudSyncService.getRoomOccupancyRows(linkData.assigned_floor);
     const roomsList = [];
     const sNum = parseInt(linkData.room_start, 10);
     const eNum = parseInt(linkData.room_end, 10);
@@ -107,7 +109,7 @@ export const registrationService = {
     }
 
     const availableRooms = roomsList.map((roomNum) => {
-      const count = allStudents.filter(
+      const count = occupancyRows.filter(
         (s) =>
           Number(s.floor_number) === Number(linkData.assigned_floor) &&
           String(s.room_number).trim() === String(roomNum).trim() &&
@@ -162,11 +164,12 @@ export const registrationService = {
       registration_source: 'SELF_REGISTRATION',
     };
 
-    // 1. Try FastAPI backend
+    // 1. Try FastAPI backend (public endpoint, never redirect on 401)
     try {
       const response = await apiClient(`/registration/${token}`, {
         method: 'POST',
         body: JSON.stringify(payload),
+        skipAuthRedirect: true,
       });
       if (response && response.id) {
         return response;
@@ -285,16 +288,19 @@ export const registrationService = {
    * Get all Wing Leader shareable registration links.
    */
   getAllLinks: async () => {
+    const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
     try {
       const res = await apiClient('/registration-links');
       if (Array.isArray(res) && res.length > 0) {
-        return res;
+        return res.map((l) => ({
+          ...l,
+          shareable_url: `${baseUrl}/register/${l.registration_token}`,
+        }));
       }
     } catch (err) {
       console.warn('[RegistrationService] FastAPI get links warning, using fallback links:', err?.message);
     }
 
-    const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
     return FALLBACK_LINKS.map((l) => ({
       ...l,
       shareable_url: `${baseUrl}/register/${l.registration_token}`,
@@ -305,16 +311,19 @@ export const registrationService = {
    * Get Wing Leader's unique shareable link.
    */
   getMyLink: async (user = null) => {
+    const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
     try {
       const res = await apiClient('/registration-links/my-link');
       if (res && res.registration_token) {
-        return res;
+        return {
+          ...res,
+          shareable_url: `${baseUrl}/register/${res.registration_token}`,
+        };
       }
     } catch (err) {
       console.warn('[RegistrationService] FastAPI get my link warning:', err?.message);
     }
 
-    const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
     const floor = user?.assigned_floor || user?.floor_number || 4;
     const rStartNum = user?.room_start ? parseInt(String(user.room_start).replace(/\D/g, ''), 10) : null;
 

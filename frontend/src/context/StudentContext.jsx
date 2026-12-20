@@ -16,6 +16,11 @@ export const StudentProvider = ({ children }) => {
   const [selectedDept, setSelectedDept] = useState('ALL');
 
   const fetchStudents = async (isBackground = false) => {
+    if (!user) {
+      setStudents([]);
+      setLoading(false);
+      return;
+    }
     if (!isBackground) setLoading(true);
     try {
       const data = await studentService.getAll();
@@ -30,6 +35,12 @@ export const StudentProvider = ({ children }) => {
   };
 
   useEffect(() => {
+    if (!user) {
+      setStudents([]);
+      setLoading(false);
+      return;
+    }
+
     fetchStudents(false);
 
     // 4-second live cloud sync interval: Ensures Wing Leader changes automatically

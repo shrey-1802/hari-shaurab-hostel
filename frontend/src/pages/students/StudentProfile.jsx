@@ -13,7 +13,8 @@ import {
   formatAmbrishLabel,
   parseAmbrishBoolean,
   getStudyYearLabel,
-  getSemestersForYear,
+  getSemesterGroupsForYear,
+  calculateAverageForSemesters,
   parseSemesterCgpas,
   calculateYearAverageCgpa,
 } from '../../utils/academicHelpers';
@@ -342,31 +343,59 @@ export const StudentProfile = () => {
               </span>
             </div>
 
-            {student.study_year && getSemestersForYear(student.study_year).length > 0 ? (
-              <div className="sm:col-span-2 space-y-2">
+            {student.study_year && getSemesterGroupsForYear(student.study_year).length > 0 ? (
+              <div className="sm:col-span-2 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-gray-400 font-semibold">Semester CGPAs</span>
+                  <span className="text-gray-400 font-semibold">Semester CGPAs (All Years)</span>
                   {calculateYearAverageCgpa(student.study_year, student.semester_cgpas) && (
                     <span className="text-[11px] font-extrabold text-gold-700 bg-gold-50 border border-gold-200 px-2.5 py-0.5 rounded-full">
-                      Year Avg: {calculateYearAverageCgpa(student.study_year, student.semester_cgpas)} CGPA
+                      Overall Avg: {calculateYearAverageCgpa(student.study_year, student.semester_cgpas)} CGPA
                     </span>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  {getSemestersForYear(student.study_year).map((sem) => {
+                <div className="space-y-2.5">
+                  {getSemesterGroupsForYear(student.study_year).map((group) => {
                     const cgpas = parseSemesterCgpas(student.semester_cgpas);
-                    const val = cgpas[sem.key];
+                    const groupAvg = calculateAverageForSemesters(group.semesters, cgpas);
                     return (
                       <div
-                        key={sem.key}
-                        className="p-3 rounded-xl bg-gold-50/70 border border-gold-200 flex flex-col gap-0.5"
+                        key={group.year}
+                        className={`p-3 rounded-xl border space-y-2 ${
+                          group.isCurrent
+                            ? 'bg-gold-50/70 border-gold-300'
+                            : 'bg-gray-50/80 border-gray-200'
+                        }`}
                       >
-                        <span className="text-[11px] font-semibold text-gray-500">{sem.label}</span>
-                        <span className="text-base font-extrabold text-gold-700">
-                          {val !== undefined && val !== null && String(val).trim() !== ''
-                            ? `${val} CGPA`
-                            : 'Pending'}
-                        </span>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-extrabold text-[#4A4A4A]">
+                            {group.label} {group.isCurrent ? '(Current)' : '(Previous)'}
+                          </span>
+                          {groupAvg && (
+                            <span className="text-[10px] font-bold text-gold-700">
+                              Year Avg: {groupAvg}
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          {group.semesters.map((sem) => {
+                            const val = cgpas[sem.key];
+                            return (
+                              <div
+                                key={sem.key}
+                                className="p-2.5 rounded-lg bg-white border border-gray-200/80 flex flex-col gap-0.5"
+                              >
+                                <span className="text-[10px] font-semibold text-gray-500">
+                                  {sem.label}
+                                </span>
+                                <span className="text-sm font-extrabold text-gold-700">
+                                  {val !== undefined && val !== null && String(val).trim() !== ''
+                                    ? `${val} CGPA`
+                                    : 'Pending'}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
                     );
                   })}

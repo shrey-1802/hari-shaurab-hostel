@@ -1,8 +1,9 @@
 import React from 'react';
-import { Check, X, Award, Sparkles } from 'lucide-react';
+import { Check, X, Award, Sparkles, GraduationCap } from 'lucide-react';
 import {
   STUDY_YEARS,
-  getSemestersForYear,
+  getSemesterGroupsForYear,
+  calculateAverageForSemesters,
   calculateYearAverageCgpa,
   parseAmbrishBoolean,
 } from '../../utils/academicHelpers';
@@ -116,12 +117,12 @@ export const SonOfAmbrishField = ({
 };
 
 /**
- * Responsive Year of Studying selector + dynamic Semester CGPA inputs.
- * - 1st Year -> Sem 1 & Sem 2
- * - 2nd Year -> Sem 3 & Sem 4
- * - 3rd Year -> Sem 5 & Sem 6
- * - 4th Year -> Sem 7 & Sem 8
- * - 5th Year -> Sem 9 & Sem 10
+ * Responsive Year of Studying selector + cumulative Semester CGPA inputs grouped by year.
+ * - 1st Year -> Year 1 (Sem 1 & Sem 2)
+ * - 2nd Year -> Year 1 (Sem 1 & Sem 2) + Year 2 (Sem 3 & Sem 4)
+ * - 3rd Year -> Year 1 (Sem 1 & Sem 2) + Year 2 (Sem 3 & Sem 4) + Year 3 (Sem 5 & Sem 6)
+ * - 4th Year -> Years 1–4 (Sem 1 to Sem 8)
+ * - 5th Year -> Years 1–5 (Sem 1 to Sem 10)
  */
 export const YearAndCgpaFields = ({
   studyYear,
@@ -133,11 +134,11 @@ export const YearAndCgpaFields = ({
   requiredYear = false,
 }) => {
   const isDark = theme === 'dark';
-  const semesters = getSemestersForYear(studyYear);
-  const yearAvg = calculateYearAverageCgpa(studyYear, semesterCgpas);
+  const yearGroups = getSemesterGroupsForYear(studyYear);
+  const overallAvg = calculateYearAverageCgpa(studyYear, semesterCgpas);
+  const numericYear = Number(studyYear) || 0;
 
   const handleSemInput = (semKey, rawValue) => {
-    // Allow empty string or valid decimal typing up to 10
     if (rawValue === '') {
       onCgpaChange(semKey, '');
       return;
@@ -162,7 +163,7 @@ export const YearAndCgpaFields = ({
             Year of Studying {requiredYear && '*'}
           </label>
           <span className={`text-[11px] font-medium ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
-            Unlocks semester CGPA inputs
+            Includes current &amp; all previous years&apos; CGPAs
           </span>
         </div>
 
@@ -181,108 +182,190 @@ export const YearAndCgpaFields = ({
           <option value="">-- Select Current Year of Study --</option>
           {STUDY_YEARS.map((y) => (
             <option key={y.value} value={y.value}>
-              {y.label} (Sem {y.semesters[0]} & Sem {y.semesters[1]})
+              {y.label} (Sem 1 – Sem {y.semesters[1]})
             </option>
           ))}
         </select>
       </div>
 
-      {/* Dynamic Semester CGPA Inputs */}
-      {semesters.length > 0 && (
+      {/* Dynamic Cumulative Semester CGPA Inputs grouped by Year */}
+      {yearGroups.length > 0 && (
         <div
-          className={`rounded-2xl p-3.5 sm:p-4 border space-y-3 transition-all ${
+          className={`rounded-2xl p-3.5 sm:p-4 border space-y-4 transition-all ${
             isDark
               ? 'bg-slate-950/70 border-amber-500/30'
               : 'bg-gold-50/50 border-gold-200/80'
           }`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div
-              className={`inline-flex items-center gap-1.5 text-xs font-bold ${
-                isDark ? 'text-amber-400' : 'text-gold-800'
-              }`}
-            >
-              <Award className="w-4 h-4 shrink-0" />
-              <span>
-                Enter CGPA for {semesters.map((s) => s.shortLabel).join(' & ')}
-              </span>
+          {/* Overall Header */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-current/10">
+            <div className="space-y-0.5">
+              <div
+                className={`inline-flex items-center gap-1.5 text-xs font-bold ${
+                  isDark ? 'text-amber-400' : 'text-gold-800'
+                }`}
+              >
+                <Award className="w-4 h-4 shrink-0" />
+                <span>
+                  {numericYear > 1
+                    ? `Semester CGPAs (All ${numericYear} Years: Sem 1 – Sem ${numericYear * 2})`
+                    : 'Semester CGPAs (Sem 1 & Sem 2)'}
+                </span>
+              </div>
+              {numericYear > 1 && (
+                <p className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-gray-600'}`}>
+                  Please enter CGPA for the previous {numericYear - 1} {numericYear - 1 === 1 ? 'year' : 'years'} as well as your current year.
+                </p>
+              )}
             </div>
 
-            {yearAvg && (
+            {overallAvg && (
               <span
-                className={`inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ${
+                className={`inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1 rounded-full border shrink-0 ${
                   isDark
                     ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
                     : 'bg-white text-gold-700 border-gold-300 shadow-sm'
                 }`}
               >
                 <Sparkles className="w-3 h-3" />
-                Avg: {yearAvg} CGPA
+                Overall Avg: {overallAvg} CGPA
               </span>
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-            {semesters.map((sem) => {
-              const rawVal = semesterCgpas?.[sem.key] ?? '';
-              const numVal = rawVal !== '' ? Number(rawVal) : null;
-              const isOutOfRange = numVal !== null && (Number.isNaN(numVal) || numVal < 0 || numVal > 10);
-
+          {/* Year-by-Year Semester Groups */}
+          <div className="space-y-3.5">
+            {yearGroups.map((group) => {
+              const groupAvg = calculateAverageForSemesters(group.semesters, semesterCgpas);
               return (
-                <div key={sem.key} className="space-y-1.5">
-                  <label
-                    htmlFor={`cgpa-${theme}-${sem.key}`}
-                    className={`block text-xs font-bold ${
-                      isDark ? 'text-slate-200' : 'text-[#4A4A4A]'
-                    }`}
-                  >
-                    {sem.label} CGPA
-                    <span
-                      className={`ml-1.5 font-normal text-[11px] ${
-                        isDark ? 'text-slate-400' : 'text-gray-500'
-                      }`}
-                    >
-                      (0 – 10, optional)
-                    </span>
-                  </label>
+                <div
+                  key={group.year}
+                  className={`rounded-xl p-3 sm:p-3.5 border space-y-2.5 ${
+                    isDark
+                      ? group.isCurrent
+                        ? 'bg-slate-900/90 border-amber-500/40'
+                        : 'bg-slate-900/50 border-slate-800'
+                      : group.isCurrent
+                      ? 'bg-white border-gold-300 shadow-sm'
+                      : 'bg-white/75 border-gray-200'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <GraduationCap
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          isDark ? 'text-amber-400' : 'text-gold-600'
+                        }`}
+                      />
+                      <span
+                        className={`text-xs font-extrabold ${
+                          isDark ? 'text-slate-100' : 'text-[#4A4A4A]'
+                        }`}
+                      >
+                        {group.label}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          group.isCurrent
+                            ? isDark
+                              ? 'bg-amber-500/20 text-amber-300'
+                              : 'bg-gold-100 text-gold-800'
+                            : isDark
+                            ? 'bg-slate-800 text-slate-300'
+                            : 'bg-gray-100 text-gray-600'
+                        }`}
+                      >
+                        {group.isCurrent ? 'Current Year' : 'Previous Year'}
+                      </span>
+                    </div>
 
-                  <input
-                    id={`cgpa-${theme}-${sem.key}`}
-                    name={`cgpa_${sem.key}`}
-                    type="text"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    value={rawVal}
-                    onChange={(e) => handleSemInput(sem.key, e.target.value)}
-                    placeholder={`e.g. ${(8 + (sem.number % 2) * 0.45).toFixed(2)}`}
-                    className={`w-full h-12 px-3.5 rounded-[12px] text-base sm:text-sm font-semibold border transition-all focus:outline-none focus:ring-4 ${
-                      isOutOfRange
-                        ? isDark
-                          ? 'bg-slate-950 border-red-500 text-red-300 focus:ring-red-500/20'
-                          : 'bg-white border-red-400 text-red-600 focus:ring-red-100'
-                        : isDark
-                        ? 'bg-slate-900 border-slate-700 text-white placeholder-slate-500 focus:border-amber-500 focus:ring-amber-500/20'
-                        : 'bg-white border-[#DADADA] text-[#4A4A4A] placeholder-gray-400 focus:border-gold-500 focus:ring-gold-100'
-                    }`}
-                  />
+                    {groupAvg && (
+                      <span
+                        className={`text-[11px] font-bold ${
+                          isDark ? 'text-amber-300' : 'text-gold-700'
+                        }`}
+                      >
+                        Year Avg: {groupAvg}
+                      </span>
+                    )}
+                  </div>
 
-                  {isOutOfRange && (
-                    <p className={`text-[11px] font-medium ${isDark ? 'text-red-400' : 'text-red-500'}`}>
-                      Enter a value between 0 and 10
-                    </p>
-                  )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {group.semesters.map((sem) => {
+                      const rawVal = semesterCgpas?.[sem.key] ?? '';
+                      const numVal = rawVal !== '' ? Number(rawVal) : null;
+                      const isOutOfRange =
+                        numVal !== null && (Number.isNaN(numVal) || numVal < 0 || numVal > 10);
+                      const isPreviousYear = !group.isCurrent;
+
+                      return (
+                        <div key={sem.key} className="space-y-1">
+                          <label
+                            htmlFor={`cgpa-${theme}-${sem.key}`}
+                            className={`block text-xs font-bold ${
+                              isDark ? 'text-slate-200' : 'text-[#4A4A4A]'
+                            }`}
+                          >
+                            {sem.label} CGPA
+                            {isPreviousYear && <span className="text-red-500 ml-0.5">*</span>}
+                            <span
+                              className={`ml-1.5 font-normal text-[11px] ${
+                                isDark ? 'text-slate-400' : 'text-gray-500'
+                              }`}
+                            >
+                              {isPreviousYear ? '(0 – 10)' : '(0 – 10, if declared)'}
+                            </span>
+                          </label>
+
+                          <input
+                            id={`cgpa-${theme}-${sem.key}`}
+                            name={`cgpa_${sem.key}`}
+                            type="text"
+                            inputMode="decimal"
+                            autoComplete="off"
+                            required={isPreviousYear}
+                            value={rawVal}
+                            onChange={(e) => handleSemInput(sem.key, e.target.value)}
+                            placeholder={`e.g. ${(8 + (sem.number % 2) * 0.45).toFixed(2)}`}
+                            className={`w-full h-11 sm:h-12 px-3.5 rounded-[12px] text-base sm:text-sm font-semibold border transition-all focus:outline-none focus:ring-4 ${
+                              isOutOfRange
+                                ? isDark
+                                  ? 'bg-slate-950 border-red-500 text-red-300 focus:ring-red-500/20'
+                                  : 'bg-white border-red-400 text-red-600 focus:ring-red-100'
+                                : isDark
+                                ? 'bg-slate-950 border-slate-700 text-white placeholder-slate-500 focus:border-amber-500 focus:ring-amber-500/20'
+                                : 'bg-white border-[#DADADA] text-[#4A4A4A] placeholder-gray-400 focus:border-gold-500 focus:ring-gold-100'
+                            }`}
+                          />
+
+                          {isOutOfRange && (
+                            <p
+                              className={`text-[11px] font-medium ${
+                                isDark ? 'text-red-400' : 'text-red-500'
+                              }`}
+                            >
+                              Enter a value between 0 and 10
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               );
             })}
           </div>
+
           <p className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
-            Leave blank if a semester&apos;s result has not been declared yet.
+            {numericYear > 1
+              ? 'Previous years\u2019 semester CGPAs are required. You may leave a current-year semester blank if its result is not declared yet.'
+              : 'Leave blank if a semester\u2019s result has not been declared yet.'}
           </p>
         </div>
       )}
 
       {/* Helpful note when editing a legacy record that only had text semester_result */}
-      {semesters.length === 0 && legacyResult && (
+      {yearGroups.length === 0 && legacyResult && (
         <div
           className={`text-xs px-3 py-2 rounded-xl border ${
             isDark

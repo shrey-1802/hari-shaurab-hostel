@@ -10,7 +10,7 @@ import {
   SonOfAmbrishField,
   YearAndCgpaFields,
 } from '../../components/students/StudentExtraFormFields';
-import { FLOORS, DEPARTMENTS } from '../../utils/constants';
+import { FLOORS } from '../../utils/constants';
 import {
   cleanSemesterCgpasForYear,
   validateSemesterCgpas,
@@ -426,25 +426,15 @@ export const AddStudent = () => {
                 required
               />
 
-              <div>
-                <label className="block text-xs font-semibold text-[#4A4A4A] uppercase tracking-wider mb-2">
-                  Department / Field of Study *
-                </label>
-                <input
-                  list="dept-suggestions"
-                  name="department"
-                  value={formData.department}
-                  onChange={handleChange}
-                  placeholder="e.g. Computer Science, Commerce, B.Pharmacy..."
-                  required
-                  className="w-full h-12 sm:h-[52px] px-3.5 sm:px-4 bg-white border border-[#DADADA] rounded-[14px] text-base sm:text-sm text-[#4A4A4A] focus:outline-none focus:border-gold-500 focus:ring-4 focus:ring-gold-100 font-medium"
-                />
-                <datalist id="dept-suggestions">
-                  {DEPARTMENTS.map((d) => (
-                    <option key={d} value={d} />
-                  ))}
-                </datalist>
-              </div>
+              <Input
+                label="Field of Study / Department *"
+                name="department"
+                type="text"
+                value={formData.department}
+                onChange={handleChange}
+                placeholder="Type your field, e.g. B.Tech Computer, B.Pharm, BBA..."
+                required
+              />
 
               {/* Dynamic Year of Studying + Semester CGPA */}
               <div className="md:col-span-2">

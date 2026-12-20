@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { registrationService } from '../../services/registrationService';
 import {
   SonOfAmbrishField,
@@ -45,7 +45,7 @@ export const StudentSelfRegistrationPage = () => {
     parent_name: '',
     parent_mobile: '',
     college_name: 'Hari-Saurabh Institute of Technology',
-    department: 'Computer Engineering',
+    department: '',
     study_year: '',
     semester_cgpas: {},
     semester_result: '',
@@ -204,14 +204,11 @@ export const StudentSelfRegistrationPage = () => {
             </p>
           </div>
           <div className="p-4 rounded-2xl bg-slate-800/50 border border-slate-700/50 text-xs text-slate-300 text-left">
-            💡 <strong className="text-amber-400">Next Steps:</strong> Please contact your designated Wing Leader to receive a valid, active registration link.
+            <strong className="text-amber-400">Next Steps:</strong> Please contact your designated Wing Leader to receive a valid, active registration link.
           </div>
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold hover:brightness-110 transition-all shadow-lg"
-          >
-            Back to Hostel Portal
-          </Link>
+          <p className="text-xs text-slate-500">
+            No login is required — once you receive the correct link, open it directly to fill out your registration form.
+          </p>
         </div>
       </div>
     );
@@ -274,15 +271,12 @@ export const StudentSelfRegistrationPage = () => {
           </div>
 
           <p className="text-xs text-slate-400">
-            Assigned Leader <strong className="text-slate-200">{linkInfo.wing_leader_name}</strong> has been notified via live notifications and will review your profile shortly.
+            Assigned Leader <strong className="text-slate-200">{linkInfo.wing_leader_name}</strong> has been notified and will review your profile shortly.
           </p>
 
-          <Link
-            to="/login"
-            className="inline-flex items-center justify-center w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-extrabold hover:brightness-110 transition-all shadow-lg text-sm"
-          >
-            Go to Leader Login
-          </Link>
+          <div className="py-3 px-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+            Your registration is complete — you may safely close this page now.
+          </div>
         </div>
       </div>
     );
@@ -551,13 +545,14 @@ export const StudentSelfRegistrationPage = () => {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-300 block">Department / Branch</label>
+                <label className="text-xs font-bold text-slate-300 block">Field of Study / Department *</label>
                 <input
                   type="text"
                   name="department"
                   value={formData.department}
                   onChange={handleChange}
-                  placeholder="e.g. Computer Engineering"
+                  placeholder="Type your field, e.g. B.Tech Computer, B.Pharm, BBA..."
+                  required
                   className="w-full h-12 sm:h-[52px] px-3.5 sm:px-4 rounded-xl bg-slate-950 border border-slate-800 text-white text-base sm:text-sm focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/20"
                 />
               </div>

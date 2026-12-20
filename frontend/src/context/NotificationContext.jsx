@@ -1,14 +1,20 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { notificationService } from '../services/notificationService';
 import { pushNotificationService } from '../services/pushNotificationService';
+import { useAuth } from './AuthContext';
 
 const NotificationContext = createContext();
 
 export const NotificationProvider = ({ children }) => {
+  const { user } = useAuth();
   const [notifications, setNotifications] = useState([]);
   const [toast, setToast] = useState(null);
 
   const fetchNotifications = async () => {
+    if (!user) {
+      setNotifications([]);
+      return;
+    }
     try {
       const data = await notificationService.getNotifications();
       setNotifications(data);
@@ -18,6 +24,11 @@ export const NotificationProvider = ({ children }) => {
   };
 
   useEffect(() => {
+    if (!user) {
+      setNotifications([]);
+      return;
+    }
+
     fetchNotifications();
 
     const intervalId = setInterval(() => {
@@ -25,7 +36,7 @@ export const NotificationProvider = ({ children }) => {
     }, 6000);
 
     return () => clearInterval(intervalId);
-  }, []);
+  }, [user]);
 
   const syncBirthdays = async (students = [], user = null) => {
     if (!students || students.length === 0) return;
