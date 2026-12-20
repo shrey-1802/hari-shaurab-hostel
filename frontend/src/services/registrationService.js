@@ -1,6 +1,12 @@
 import { apiClient } from './api';
 import { cloudSyncService } from './cloudSyncService';
 import { studentService } from './studentService';
+import {
+  getRoomCapacity,
+  getRoomsForScope,
+  isRoomInWingScope,
+  formatRoomRangeLabel,
+} from '../utils/roomConfig';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://raytyqftzbutisuruylj.supabase.co';
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJheXR5cWZ0emJ1dGlzdXJ1eWxqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3NTc5NzksImV4cCI6MjEwNjMzMzk3OX0.w8jtteL7cll2n4BFr9mbcS9kyvp1tbX8ZPbrhEtbCGI';
@@ -25,11 +31,6 @@ const MAIN_LEADER_LINK = {
   is_active: true,
 };
 
-const ALL_FLOOR_ROOM_RANGES = {
-  4: { start: 401, end: 418 },
-  6: { start: 601, end: 618 },
-};
-
 const FALLBACK_LINKS = [
   {
     registration_token: 'wl-a',
@@ -45,10 +46,11 @@ const FALLBACK_LINKS = [
     registration_token: 'wl-b',
     scope_type: 'WING',
     is_all_access: false,
-    wing_leader_name: 'Wing Leader B (ShreemadBhai)',
+    wing_leader_name: 'Wing Leader B (ShreemadBhai • 410-418 & 4000)',
     assigned_floor: 4,
     room_start: '410',
     room_end: '418',
+    extra_rooms: ['4000'],
     is_active: true,
   },
   {
@@ -65,10 +67,11 @@ const FALLBACK_LINKS = [
     registration_token: 'wl-d',
     scope_type: 'WING',
     is_all_access: false,
-    wing_leader_name: 'Wing Leader D (ParamBhai)',
+    wing_leader_name: 'Wing Leader D (ParamBhai • 610-618 & 6000)',
     assigned_floor: 6,
     room_start: '610',
     room_end: '618',
+    extra_rooms: ['6000'],
     is_active: true,
   },
 ];
@@ -78,15 +81,8 @@ const isMainLeaderToken = (token = '') => {
   return norm === 'all' || norm === 'main' || norm === 'main-leader';
 };
 
-const isRoomInRange = (roomNumber, roomStart, roomEnd) => {
-  if (!roomStart || !roomEnd || !roomNumber) return true;
-  const rDigits = parseInt(String(roomNumber).replace(/\D/g, ''), 10);
-  const sDigits = parseInt(String(roomStart).replace(/\D/g, ''), 10);
-  const eDigits = parseInt(String(roomEnd).replace(/\D/g, ''), 10);
-  if (!Number.isNaN(rDigits) && !Number.isNaN(sDigits) && !Number.isNaN(eDigits)) {
-    return rDigits >= sDigits && rDigits <= eDigits;
-  }
-  return String(roomNumber) >= String(roomStart) && String(roomNumber) <= String(roomEnd);
+const isRoomInRange = (roomNumber, roomStart, roomEnd, floorNumber = null) => {
+  return isRoomInWingScope(roomNumber, roomStart, roomEnd, floorNumber);
 };
 
 export const registrationService = {
@@ -103,29 +99,64 @@ export const registrationService = {
       });
       if (response && response.registration_token) {
         const allAccess = Boolean(response.is_all_access) || isMainLeaderToken(response.registration_token);
-        return {
-          ...response,
-          scope_type: allAccess ? 'ALL' : 'WING',
-          is_all_access: allAccess,
-          allowed_floors: response.allowed_floors || (allAccess ? [4, 6] : [response.assigned_floor]),
-          available_rooms: (response.available_rooms || []).map((r) => ({
+        const allowedFloors = response.allowed_floors && response.allowed_floors.length > 0
+          ? response.allowed_floors
+          : (allAccess ? [4, 6] : [Number(response.assigned_floor)]);
+
+        // Normalize capacities and guarantee special rooms 4000/6000 exist even against an older backend
+        const roomMap = new Map();
+        (response.available_rooms || []).forEach((r) => {
+          const fNum = Number(r.floor_number ?? response.assigned_floor);
+          const rNum = String(r.room_number).trim();
+          const capacity = getRoomCapacity(rNum);
+          const occupied = Number(r.occupied || 0);
+          roomMap.set(`${fNum}_${rNum}`, {
             ...r,
-            floor_number: Number(r.floor_number ?? response.assigned_floor),
-          })),
-        };
+            floor_number: fNum,
+            room_number: rNum,
+            occupied,
+            capacity,
+            available_beds: Math.max(0, capacity - occupied),
+            is_available: occupied < capacity,
+          });
+        });
+
+        // Ensure all expected rooms for this role/wing (incl. 4000 & 6000) are present
+        const expectedFloors = allAccess ? allowedFloors : [Number(response.assigned_floor)];
+        let missingSpecialRoom = false;
+        expectedFloors.forEach((fNum) => {
+          const expectedRooms = allAccess
+            ? getRoomsForScope(fNum)
+            : getRoomsForScope(fNum, response.room_start, response.room_end);
+          expectedRooms.forEach((rNum) => {
+            if (!roomMap.has(`${fNum}_${rNum}`)) {
+              missingSpecialRoom = true;
+            }
+          });
+        });
+
+        // Only return backend response directly if it includes all expected rooms; otherwise fall through to live Supabase
+        if (!missingSpecialRoom) {
+          return {
+            ...response,
+            scope_type: allAccess ? 'ALL' : 'WING',
+            is_all_access: allAccess,
+            allowed_floors: allowedFloors,
+            available_rooms: Array.from(roomMap.values()),
+          };
+        }
       }
     } catch (err) {
       console.warn('[RegistrationService] FastAPI link info warning, checking Supabase/fallback:', err?.message);
     }
 
-    // 2. Main Leader ALL-floors/ALL-rooms link
+    // 2. Main Leader ALL-floors/ALL-rooms link (incl. 4000 & 6000)
     if (isAllToken) {
       const occupancyRows = await cloudSyncService.getRoomOccupancyRows(null);
       const availableRooms = [];
       [4, 6].forEach((floorNum) => {
-        const { start, end } = ALL_FLOOR_ROOM_RANGES[floorNum];
-        for (let r = start; r <= end; r++) {
-          const roomNum = String(r);
+        getRoomsForScope(floorNum).forEach((roomNum) => {
+          const capacity = getRoomCapacity(roomNum);
           const count = occupancyRows.filter(
             (s) =>
               Number(s.floor_number) === floorNum &&
@@ -136,11 +167,11 @@ export const registrationService = {
             floor_number: floorNum,
             room_number: roomNum,
             occupied: count,
-            capacity: 2,
-            available_beds: Math.max(0, 2 - count),
-            is_available: count < 2,
+            capacity,
+            available_beds: Math.max(0, capacity - count),
+            is_available: count < capacity,
           });
-        }
+        });
       });
 
       return {
@@ -179,21 +210,16 @@ export const registrationService = {
       throw new Error(`Registration link '${token}' is invalid or expired.`);
     }
 
-    // Calculate room occupancy from minimal public occupancy rows (Max 2 capacity rule, no private student info)
+    // Calculate room occupancy from minimal public occupancy rows (6 for 4000/6000, 2 otherwise)
     const occupancyRows = await cloudSyncService.getRoomOccupancyRows(linkData.assigned_floor);
-    const roomsList = [];
-    const sNum = parseInt(linkData.room_start, 10);
-    const eNum = parseInt(linkData.room_end, 10);
-
-    if (!isNaN(sNum) && !isNaN(eNum)) {
-      for (let r = sNum; r <= eNum; r++) {
-        roomsList.push(String(r));
-      }
-    } else {
-      roomsList.push(linkData.room_start, linkData.room_end);
-    }
+    const roomsList = getRoomsForScope(
+      linkData.assigned_floor,
+      linkData.room_start,
+      linkData.room_end
+    );
 
     const availableRooms = roomsList.map((roomNum) => {
+      const capacity = getRoomCapacity(roomNum);
       const count = occupancyRows.filter(
         (s) =>
           Number(s.floor_number) === Number(linkData.assigned_floor) &&
@@ -205,9 +231,9 @@ export const registrationService = {
         floor_number: Number(linkData.assigned_floor),
         room_number: roomNum,
         occupied: count,
-        capacity: 2,
-        available_beds: Math.max(0, 2 - count),
-        is_available: count < 2,
+        capacity,
+        available_beds: Math.max(0, capacity - count),
+        is_available: count < capacity,
       };
     });
 
@@ -219,6 +245,11 @@ export const registrationService = {
       allowed_floors: [Number(linkData.assigned_floor)],
       room_start: linkData.room_start,
       room_end: linkData.room_end,
+      room_range_label: formatRoomRangeLabel(
+        linkData.assigned_floor,
+        linkData.room_start,
+        linkData.room_end
+      ),
       wing_leader_name: linkData.wing_leader_name,
       is_active: true,
       available_rooms: availableRooms,
@@ -254,14 +285,17 @@ export const registrationService = {
       );
     }
 
-    if (!targetRoom.is_available || targetRoom.occupied >= 2) {
-      throw new Error(`Room ${formData.room_number} is at full capacity (maximum 2 students allowed per room).`);
+    const roomCapacity = targetRoom.capacity || getRoomCapacity(formData.room_number);
+    if (!targetRoom.is_available || targetRoom.occupied >= roomCapacity) {
+      throw new Error(`Room ${formData.room_number} is at full capacity (maximum ${roomCapacity} students allowed in this room).`);
     }
 
+    // Auto-approve immediately (no manual approval workflow)
     const payload = {
       ...formData,
       floor_number: selectedFloor,
-      registration_status: 'PENDING',
+      registration_status: 'APPROVED',
+      approved_at: new Date().toISOString(),
       registered_via_link: token,
       registration_source: 'SELF_REGISTRATION',
     };
@@ -274,7 +308,14 @@ export const registrationService = {
         skipAuthRedirect: true,
       });
       if (response && response.id) {
-        return response;
+        // Guarantee APPROVED status in Supabase even if an older backend returned PENDING
+        if (response.registration_status !== 'APPROVED') {
+          await cloudSyncService.updateStudent(response.id, {
+            registration_status: 'APPROVED',
+            approved_at: new Date().toISOString(),
+          }).catch(() => {});
+        }
+        return { ...response, registration_status: 'APPROVED' };
       }
     } catch (err) {
       console.warn('[RegistrationService] FastAPI submit warning, falling back to Supabase Cloud REST:', err?.message);
@@ -290,11 +331,11 @@ export const registrationService = {
       creator_name: linkInfo.wing_leader_name,
     });
 
-    // Also send a notification to Wing Leader
+    // Notify leader that student registered directly
     await cloudSyncService.addNotification({
-      title: 'New Student Self-Registration',
-      message: `Name: ${payload.full_name} | Room: ${payload.room_number} (Floor ${payload.floor_number}) | Status: Pending Approval`,
-      notification_type: 'STUDENT_REGISTRATION_REQUEST',
+      title: 'New Student Registered',
+      message: `Name: ${payload.full_name} | Room: ${payload.room_number} (Floor ${payload.floor_number}) | Status: Registered`,
+      notification_type: 'NEW_STUDENT',
       student_id: studentRecord.id,
       student_name: payload.full_name,
       student_avatar: payload.profile_picture_url,
@@ -330,7 +371,7 @@ export const registrationService = {
       }
       if (currentUser.room_start && currentUser.room_end) {
         pending = pending.filter((s) =>
-          isRoomInRange(s.room_number, currentUser.room_start, currentUser.room_end)
+          isRoomInRange(s.room_number, currentUser.room_start, currentUser.room_end, s.floor_number)
         );
       }
     }

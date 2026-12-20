@@ -5,6 +5,7 @@ from datetime import date
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.student import Student
 from app.core.enums import UserRole, AuditAction, NotificationType
+from app.core.room_config import get_room_capacity, is_room_in_wing_scope
 from app.core.exceptions import NotFoundError, ConflictError, FloorAccessError, RoomAccessError
 from app.repositories.student_repository import StudentRepository
 from app.services.audit_service import AuditService
@@ -35,21 +36,12 @@ class StudentService:
         if user_floor is not None and student_floor != user_floor:
             raise FloorAccessError(f"Access denied: You only have access to Floor {user_floor}")
 
-        # Check room range restriction (e.g. 401..409 vs 410..418)
+        # Check room range restriction (e.g. 401..409 vs 410..418 & 4000)
         if room_start and room_end and student_room:
-            try:
-                s_room_num = int("".join(filter(str.isdigit, student_room)))
-                r_start_num = int("".join(filter(str.isdigit, room_start)))
-                r_end_num = int("".join(filter(str.isdigit, room_end)))
-                if not (r_start_num <= s_room_num <= r_end_num):
-                    raise RoomAccessError(
-                        f"Access denied: You are assigned to rooms {room_start}–{room_end} on Floor {user_floor}"
-                    )
-            except ValueError:
-                if not (room_start <= student_room <= room_end):
-                    raise RoomAccessError(
-                        f"Access denied: You are assigned to rooms {room_start}–{room_end} on Floor {user_floor}"
-                    )
+            if not is_room_in_wing_scope(student_room, room_start, room_end, student_floor):
+                raise RoomAccessError(
+                    f"Access denied: You are assigned to rooms {room_start}–{room_end} on Floor {user_floor}"
+                )
 
     async def create_student(
         self,
@@ -76,14 +68,15 @@ class StudentService:
         if existing:
             raise ConflictError(f"Student number {data['student_number']} already exists")
 
-        # Check room capacity (maximum 2 students per room)
+        # Check room capacity (6 for rooms 4000/6000, 2 for standard rooms)
+        room_capacity = get_room_capacity(data["room_number"])
         current_occupants = await self.repo.count_students_in_room(
             floor_number=data["floor_number"],
             room_number=data["room_number"],
         )
-        if current_occupants >= 2:
+        if current_occupants >= room_capacity:
             raise ConflictError(
-                f"Room {data['room_number']} on Floor {data['floor_number']} is at full capacity (maximum 2 students allowed per room)."
+                f"Room {data['room_number']} on Floor {data['floor_number']} is at full capacity (maximum {room_capacity} students allowed in this room)."
             )
 
         student = Student(**data, created_by=user_id)
@@ -164,15 +157,16 @@ class StudentService:
                 room_end=room_end,
             )
 
-            # Check capacity in destination room
+            # Check capacity in destination room (6 for 4000/6000, 2 for standard rooms)
+            room_capacity = get_room_capacity(new_room)
             current_occupants = await self.repo.count_students_in_room(
                 floor_number=new_floor,
                 room_number=new_room,
                 exclude_student_id=student.id,
             )
-            if current_occupants >= 2:
+            if current_occupants >= room_capacity:
                 raise ConflictError(
-                    f"Room {new_room} on Floor {new_floor} is at full capacity (maximum 2 students allowed per room)."
+                    f"Room {new_room} on Floor {new_floor} is at full capacity (maximum {room_capacity} students allowed in this room)."
                 )
 
         # Apply updates

@@ -19,7 +19,6 @@ import {
 import { isBirthdayToday, isBirthdayTomorrow } from '../../utils/helpers';
 import { FLOORS } from '../../utils/constants';
 
-import { PendingRegistrationsList } from '../../components/registration/PendingRegistrationsList';
 import { ShareRegistrationLinkCard } from '../../components/registration/ShareRegistrationLinkCard';
 import { RoomOccupancyWidget } from '../../components/dashboard/RoomOccupancyWidget';
 
@@ -132,9 +131,6 @@ export const MainLeaderDashboard = () => {
 
       {/* Share Role-Based Registration Link Card for Main Leader */}
       <ShareRegistrationLinkCard />
-
-      {/* Pending Registrations Review Section for Main Leader */}
-      <PendingRegistrationsList onStatusChange={fetchStudents} />
 
       {/* Live Room Occupancy Widget across all rooms */}
       <RoomOccupancyWidget />

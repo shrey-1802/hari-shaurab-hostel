@@ -8,6 +8,7 @@ import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
 import { Card } from '../../components/ui/Card';
 import { FLOORS, DEPARTMENTS, ROLES } from '../../utils/constants';
+import { formatRoomRangeLabel } from '../../utils/roomConfig';
 import { formatDate } from '../../utils/helpers';
 import { formatAmbrishLabel, getStudyYearLabel, formatSemesterResultSummary } from '../../utils/academicHelpers';
 import { usePageTitle } from '../../utils/usePageTitle';
@@ -75,7 +76,7 @@ export const StudentList = () => {
           <p className="text-xs sm:text-sm text-gray-500 mt-1">
             {isMainLeader
               ? `Showing all ${visibleStudents.length} students recorded across Floor 4 & Floor 6`
-              : `Showing ${visibleStudents.length} assigned students on Floor ${user?.assigned_floor || 4} (Rooms ${user?.room_start || '401'}–${user?.room_end || '409'})`}
+              : `Showing ${visibleStudents.length} assigned students on Floor ${user?.assigned_floor ?? user?.floor_number ?? 4} (Rooms ${formatRoomRangeLabel(user?.assigned_floor ?? user?.floor_number ?? 4, user?.room_start, user?.room_end)})`}
           </p>
         </div>
 
@@ -134,7 +135,7 @@ export const StudentList = () => {
           ) : (
             <div className="lg:col-span-3">
               <div className="h-[52px] px-4 bg-gold-50 border border-gold-200 rounded-[14px] flex items-center text-xs font-bold text-gold-800">
-                🏢 Floor {user?.assigned_floor || 4} (Rooms {user?.room_start}–{user?.room_end})
+                🏢 Floor {user?.assigned_floor ?? user?.floor_number ?? 4} (Rooms {formatRoomRangeLabel(user?.assigned_floor ?? user?.floor_number ?? 4, user?.room_start, user?.room_end)})
               </div>
             </div>
           )}

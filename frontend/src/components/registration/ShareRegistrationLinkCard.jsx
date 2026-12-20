@@ -5,6 +5,7 @@ import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { Copy, Check, ExternalLink, Sparkles, Shield, Layers } from 'lucide-react';
+import { formatRoomRangeLabel } from '../../utils/roomConfig';
 
 export const ShareRegistrationLinkCard = () => {
   const { user, isMainLeader } = useAuth();
@@ -79,14 +80,14 @@ export const ShareRegistrationLinkCard = () => {
           <p className="text-xs text-gray-500">
             {isMainLeader
               ? 'Share this link with any student — they can select Floor 4 or Floor 6 and any available room without logging in.'
-              : `Share this unique link with incoming residents. Floor ${user?.assigned_floor || linkData?.assigned_floor || 4} (Rooms ${linkData?.room_start}–${linkData?.room_end}) will be automatically locked.`}
+              : `Share this unique link with incoming residents. Floor ${user?.assigned_floor || linkData?.assigned_floor || 4} (Rooms ${formatRoomRangeLabel(user?.assigned_floor || linkData?.assigned_floor, linkData?.room_start, linkData?.room_end)}) will be automatically locked.`}
           </p>
         </div>
 
         <Badge variant="gold" size="md" className="shrink-0 font-bold w-fit">
           {isMainLeader
             ? 'Floors 4 & 6 • All Rooms'
-            : `Rooms ${linkData?.room_start || '401'} - ${linkData?.room_end || '409'}`}
+            : `Rooms ${formatRoomRangeLabel(user?.assigned_floor || linkData?.assigned_floor, linkData?.room_start || '401', linkData?.room_end || '409')}`}
         </Badge>
       </div>
 
@@ -146,7 +147,7 @@ export const ShareRegistrationLinkCard = () => {
                       {wl.wing_leader_name}
                     </div>
                     <div className="text-[11px] text-gray-500 font-medium">
-                      Floor {wl.assigned_floor} • Rooms {wl.room_start}–{wl.room_end}
+                      Floor {wl.assigned_floor} • Rooms {formatRoomRangeLabel(wl.assigned_floor, wl.room_start, wl.room_end)}
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -186,7 +187,7 @@ export const ShareRegistrationLinkCard = () => {
           Permanent Role Link • Token:{' '}
           <code className="font-mono font-bold text-gray-700">{primaryToken}</code>
         </span>
-        <span className="text-gray-400">No Student Login Required • Max 2 / Room</span>
+        <span className="text-gray-400">No Login • No Approval Needed • Cap 2 (4000 &amp; 6000: Cap 6)</span>
       </div>
     </Card>
   );

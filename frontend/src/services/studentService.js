@@ -1,6 +1,7 @@
 import { apiClient } from './api';
 import { cloudSyncService } from './cloudSyncService';
 import { parseSemesterCgpas, parseAmbrishBoolean } from '../utils/academicHelpers';
+import { getRoomCapacity } from '../utils/roomConfig';
 
 const LOCAL_STORAGE_KEY = 'hs_students_data';
 
@@ -176,13 +177,14 @@ export const studentService = {
     const floorNum = Number(studentData.floor_number);
     const roomNum = String(studentData.room_number).trim();
 
-    // Verify room capacity = 2 max per room
+    // Verify room capacity (6 for rooms 4000/6000, 2 for standard rooms)
+    const roomCapacity = getRoomCapacity(roomNum);
     const currentList = getLocalStudents();
     const existingInRoom = currentList.filter(
       (s) => Number(s.floor_number) === floorNum && String(s.room_number).trim().toLowerCase() === roomNum.toLowerCase()
     );
-    if (existingInRoom.length >= 2) {
-      throw new Error(`Room ${roomNum} on Floor ${floorNum} is already full (maximum 2 students allowed per room).`);
+    if (existingInRoom.length >= roomCapacity) {
+      throw new Error(`Room ${roomNum} on Floor ${floorNum} is already full (maximum ${roomCapacity} students allowed in this room).`);
     }
 
     // 1. Write to Shared Cloud Database (Supabase REST API — 100% Online Persistence)
@@ -258,19 +260,20 @@ export const studentService = {
       const fNum = Number(s.floor_number);
       if (!floor || fNum === Number(floor)) {
         const key = `${fNum}_${s.room_number}`;
+        const cap = getRoomCapacity(s.room_number);
         if (!occupancies[key]) {
           occupancies[key] = {
             floor_number: fNum,
             room_number: s.room_number,
             occupied: 0,
-            capacity: 2,
+            capacity: cap,
             is_full: false,
-            available_slots: 2,
+            available_slots: cap,
           };
         }
         occupancies[key].occupied += 1;
-        occupancies[key].is_full = occupancies[key].occupied >= 2;
-        occupancies[key].available_slots = Math.max(0, 2 - occupancies[key].occupied);
+        occupancies[key].is_full = occupancies[key].occupied >= cap;
+        occupancies[key].available_slots = Math.max(0, cap - occupancies[key].occupied);
       }
     });
     return occupancies;

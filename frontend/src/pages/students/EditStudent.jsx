@@ -11,6 +11,7 @@ import {
   YearAndCgpaFields,
 } from '../../components/students/StudentExtraFormFields';
 import { FLOORS } from '../../utils/constants';
+import { getRoomsForScope, formatRoomRangeLabel } from '../../utils/roomConfig';
 import {
   parseSemesterCgpas,
   parseAmbrishBoolean,
@@ -74,28 +75,36 @@ export const EditStudent = () => {
     );
   }
 
-  // Calculate available room numbers for the active floor
+  // Calculate available room numbers for the active floor (incl. 4000/6000 cap 6)
   const floorRoomList = () => {
-    const list = [];
     const floor = Number(formData.floor_number);
-    const startNum = !isMainLeader && roomStart ? parseInt(roomStart.replace(/\D/g, ''), 10) : floor * 100 + 1;
-    const endNum = !isMainLeader && roomEnd ? parseInt(roomEnd.replace(/\D/g, ''), 10) : floor * 100 + 18;
+    const rooms = !isMainLeader && roomStart && roomEnd
+      ? getRoomsForScope(floor, roomStart, roomEnd)
+      : getRoomsForScope(floor);
 
-    for (let r = startNum; r <= endNum; r++) {
-      const roomStr = String(r);
+    return rooms.map((roomStr) => {
       const occ = getRoomOccupancy(floor, roomStr, formData.id);
-      list.push({
+      return {
         roomNumber: roomStr,
         ...occ,
-      });
-    }
-    return list;
+      };
+    });
   };
 
   const selectedRoomOccupancy = getRoomOccupancy(formData.floor_number, formData.room_number, formData.id);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    if (name === 'floor_number') {
+      const nextFloor = Number(value);
+      const rooms = getRoomsForScope(nextFloor);
+      setFormData((prev) => ({
+        ...prev,
+        floor_number: nextFloor,
+        room_number: rooms.includes(String(prev.room_number)) ? prev.room_number : '',
+      }));
+      return;
+    }
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
@@ -131,19 +140,19 @@ export const EditStudent = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // 1. Validate wing leader room range
+    // 1. Validate wing leader room range (incl. 4000/6000)
     if (!isMainLeader && roomStart && roomEnd) {
-      if (!isRoomInScope(formData.room_number, roomStart, roomEnd)) {
-        showToast(`Access denied: You are assigned to rooms ${roomStart}–${roomEnd} only.`, 'error');
+      if (!isRoomInScope(formData.room_number, roomStart, roomEnd, formData.floor_number)) {
+        showToast(`Access denied: You are assigned to rooms ${formatRoomRangeLabel(formData.floor_number, roomStart, roomEnd)} only.`, 'error');
         return;
       }
     }
 
-    // 2. Validate max room capacity = 2 (excluding this student)
+    // 2. Validate room capacity (6 for 4000/6000, 2 otherwise; excluding this student)
     const occ = getRoomOccupancy(formData.floor_number, formData.room_number, formData.id);
     if (occ.isFull) {
       showToast(
-        `Room ${formData.room_number} is already at full capacity (2/2 students allocated). Please select another room.`,
+        `Room ${formData.room_number} is already at full capacity (${occ.capacity}/${occ.capacity} students allocated). Please select another room.`,
         'error'
       );
       return;
@@ -198,7 +207,7 @@ export const EditStudent = () => {
           Cancel & Return
         </Link>
         <span className="text-[11px] sm:text-xs font-bold text-gold-600 bg-gold-50 px-3 py-1.5 rounded-full border border-gold-200">
-          Edit Mode (Max 2 / Room)
+          Edit Mode (Cap: 2 • 4000/6000: 6)
         </span>
       </div>
 
@@ -286,7 +295,7 @@ export const EditStudent = () => {
           {/* Section 2 */}
           <section className="space-y-4">
             <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2 border-b border-gray-100 pb-2">
-              <Building2 className="w-4 h-4 shrink-0" /> 2. Room & Floor Allocation (2 Students / Room)
+              <Building2 className="w-4 h-4 shrink-0" /> 2. Room &amp; Floor Allocation (2/Room • 6 for 4000/6000)
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -327,7 +336,7 @@ export const EditStudent = () => {
                       disabled={r.isFull}
                       className={r.isFull ? 'text-gray-400 bg-gray-100' : 'text-gray-800'}
                     >
-                      Room {r.roomNumber} — {r.occupied}/2 {r.isFull ? '(FULL - 2/2)' : `(${r.availableSlots} slot available)`}
+                      Room {r.roomNumber} — {r.occupied}/{r.capacity} {r.isFull ? `(FULL - ${r.capacity}/${r.capacity})` : `(${r.availableSlots} ${r.availableSlots === 1 ? 'slot' : 'slots'} available)`}
                     </option>
                   ))}
                 </select>
@@ -349,18 +358,18 @@ export const EditStudent = () => {
                     Room {formData.room_number} Status:{' '}
                   </span>
                   {selectedRoomOccupancy.isFull ? (
-                    <span>FULL (2 of 2 other students already allocated).</span>
-                  ) : selectedRoomOccupancy.count === 1 ? (
+                    <span>FULL ({selectedRoomOccupancy.capacity} of {selectedRoomOccupancy.capacity} other students already allocated).</span>
+                  ) : selectedRoomOccupancy.count > 0 ? (
                     <span>
-                      1 other student allocated. Roommate:{' '}
-                      <strong>{selectedRoomOccupancy.students[0]?.full_name}</strong>
+                      {selectedRoomOccupancy.count} other {selectedRoomOccupancy.count === 1 ? 'student' : 'students'} allocated. Roommate(s):{' '}
+                      <strong>{selectedRoomOccupancy.students.map((st) => st.full_name).join(', ')}</strong>
                     </span>
                   ) : (
                     <span>Current student is the sole resident or room is empty.</span>
                   )}
                 </div>
                 <span className="font-black px-2.5 py-1 rounded-xl bg-white border shadow-sm shrink-0 w-fit">
-                  {selectedRoomOccupancy.count + 1} / 2 Total Slots
+                  {selectedRoomOccupancy.count + 1} / {selectedRoomOccupancy.capacity} Total Slots
                 </span>
               </div>
             )}

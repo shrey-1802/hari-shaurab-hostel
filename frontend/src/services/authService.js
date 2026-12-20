@@ -42,7 +42,7 @@ export const LEADER_ACCOUNTS = [
     assigned_floor: 4,
     room_start: '410',
     room_end: '418',
-    label: 'Floor 4 Leader (410–418)',
+    label: 'Floor 4 Leader (410–418 & 4000)',
   },
   {
     id: 'usr-wing-6a',
@@ -62,7 +62,7 @@ export const LEADER_ACCOUNTS = [
     assigned_floor: 6,
     room_start: '610',
     room_end: '618',
-    label: 'Floor 6 Leader (610–618)',
+    label: 'Floor 6 Leader (610–618 & 6000)',
   },
 ];
 

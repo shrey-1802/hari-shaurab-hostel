@@ -77,9 +77,8 @@ export const StudentProfile = () => {
   const isToday = isBirthdayToday(student.dob);
   const isTomorrow = isBirthdayTomorrow(student.dob);
 
-  // Roommates in the same room (Max 2 students)
+  // Roommates in the same room (capacity: 6 for 4000/6000, 2 for standard rooms)
   const roomOccupancy = getRoomOccupancy(student.floor_number, student.room_number);
-  const roommate = roomOccupancy.students.find((s) => s.id !== student.id);
 
   const handleDelete = async () => {
     await deleteStudent(student.id);
@@ -154,7 +153,7 @@ export const StudentProfile = () => {
                 </span>
               )}
               <span className="px-2.5 py-1 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold border border-gray-200">
-                Slot {roomOccupancy.students.findIndex((s) => s.id === student.id) + 1} of 2
+                Slot {roomOccupancy.students.findIndex((s) => s.id === student.id) + 1} of {roomOccupancy.capacity}
               </span>
               {isToday && <Badge variant="birthday" size="md">Birthday Today! 🎂</Badge>}
               {isTomorrow && (
@@ -214,24 +213,33 @@ export const StudentProfile = () => {
           </div>
           <div>
             <h4 className="text-sm font-bold text-[#4A4A4A]">
-              Room {student.room_number} (Floor {student.floor_number}) — Capacity: 2 Students
+              Room {student.room_number} (Floor {student.floor_number}) — Capacity: {roomOccupancy.capacity} Students
             </h4>
             <p className="text-xs text-gray-500">
-              {roommate ? (
+              {roomOccupancy.students.filter((s) => s.id !== student.id).length > 0 ? (
                 <span>
-                  Co-resident Roommate:{' '}
-                  <Link to={`/student/${roommate.id}`} className="font-bold text-gold-700 hover:underline">
-                    {roommate.full_name} ({roommate.department})
-                  </Link>
+                  Co-resident Roommate(s):{' '}
+                  {roomOccupancy.students
+                    .filter((s) => s.id !== student.id)
+                    .map((rm, idx, arr) => (
+                      <React.Fragment key={rm.id}>
+                        <Link to={`/student/${rm.id}`} className="font-bold text-gold-700 hover:underline">
+                          {rm.full_name} ({rm.department})
+                        </Link>
+                        {idx < arr.length - 1 ? ', ' : ''}
+                      </React.Fragment>
+                    ))}
                 </span>
               ) : (
-                <span>Single resident in room (1 slot currently available).</span>
+                <span>
+                  Single resident in room ({roomOccupancy.availableSlots} {roomOccupancy.availableSlots === 1 ? 'slot' : 'slots'} currently available).
+                </span>
               )}
             </p>
           </div>
         </div>
-        <Badge variant={roomOccupancy.count === 2 ? 'gold' : 'gray'} size="md">
-          Occupancy: {roomOccupancy.count} / 2 {roomOccupancy.count === 2 ? '(FULL)' : '(1 Available)'}
+        <Badge variant={roomOccupancy.isFull ? 'gold' : 'gray'} size="md">
+          Occupancy: {roomOccupancy.count} / {roomOccupancy.capacity} {roomOccupancy.isFull ? '(FULL)' : `(${roomOccupancy.availableSlots} Available)`}
         </Badge>
       </div>
 
@@ -276,13 +284,12 @@ export const StudentProfile = () => {
             <div className="sm:col-span-2">
               <span className="text-gray-400 font-semibold block mb-1">Son of Ambrish</span>
               <span
-                className={`inline-flex items-center px-3 py-1 rounded-xl text-xs font-bold border ${
-                  parseAmbrishBoolean(student.is_son_of_ambrish) === true
-                    ? 'bg-amber-50 text-amber-900 border-amber-300'
-                    : parseAmbrishBoolean(student.is_son_of_ambrish) === false
+                className={`inline-flex items-center px-3 py-1 rounded-xl text-xs font-bold border ${parseAmbrishBoolean(student.is_son_of_ambrish) === true
+                  ? 'bg-amber-50 text-amber-900 border-amber-300'
+                  : parseAmbrishBoolean(student.is_son_of_ambrish) === false
                     ? 'bg-gray-100 text-gray-700 border-gray-200'
                     : 'bg-gray-50 text-gray-500 border-gray-200'
-                }`}
+                  }`}
               >
                 {formatAmbrishLabel(student.is_son_of_ambrish)}
               </span>
@@ -360,11 +367,10 @@ export const StudentProfile = () => {
                     return (
                       <div
                         key={group.year}
-                        className={`p-3 rounded-xl border space-y-2 ${
-                          group.isCurrent
-                            ? 'bg-gold-50/70 border-gold-300'
-                            : 'bg-gray-50/80 border-gray-200'
-                        }`}
+                        className={`p-3 rounded-xl border space-y-2 ${group.isCurrent
+                          ? 'bg-gold-50/70 border-gold-300'
+                          : 'bg-gray-50/80 border-gray-200'
+                          }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[11px] font-extrabold text-[#4A4A4A]">

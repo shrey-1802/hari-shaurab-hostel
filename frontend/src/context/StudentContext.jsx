@@ -4,6 +4,7 @@ import { notificationService } from '../services/notificationService';
 import { isBirthdayToday, isBirthdayThisWeek } from '../utils/helpers';
 import { useAuth } from './AuthContext';
 import { ROLES } from '../utils/constants';
+import { getRoomCapacity, isRoomInWingScope } from '../utils/roomConfig';
 
 const StudentContext = createContext();
 
@@ -65,16 +66,9 @@ export const StudentProvider = ({ children }) => {
     };
   }, [user]);
 
-  // Helper to check if a room is in leader's assigned room range (e.g. 401-409)
-  const isRoomInScope = (room, start, end) => {
-    if (!start || !end || !room) return true;
-    const sDigits = parseInt(String(start).replace(/\D/g, ''), 10);
-    const eDigits = parseInt(String(end).replace(/\D/g, ''), 10);
-    const rDigits = parseInt(String(room).replace(/\D/g, ''), 10);
-    if (!isNaN(sDigits) && !isNaN(eDigits) && !isNaN(rDigits)) {
-      return rDigits >= sDigits && rDigits <= eDigits;
-    }
-    return String(room) >= String(start) && String(room) <= String(end);
+  // Helper to check if a room is in leader's assigned room range (incl. 4000 for 410-418 & 6000 for 610-618)
+  const isRoomInScope = (room, start, end, floor = null) => {
+    return isRoomInWingScope(room, start, end, floor);
   };
 
   // Check if current user has permission to view/edit a given student
@@ -84,37 +78,39 @@ export const StudentProvider = ({ children }) => {
     if (role === ROLES.MAIN_LEADER || role === 'MAIN_LEADER') return true;
     const assignedFloor = user.assigned_floor ?? user.floor_number;
     if (assignedFloor !== null && assignedFloor !== undefined && Number(student.floor_number) !== Number(assignedFloor)) return false;
-    return isRoomInScope(student.room_number, user.room_start, user.room_end);
+    return isRoomInScope(student.room_number, user.room_start, user.room_end, student.floor_number);
   };
 
-  // Calculate live occupancy for a room (Max 2 capacity per room)
+  // Calculate live occupancy for a room (6 for rooms 4000/6000, 2 for standard rooms)
   const getRoomOccupancy = (floor, room, excludeStudentId = null) => {
+    const capacity = getRoomCapacity(room);
     if (!room || !floor) {
-      return { count: 0, capacity: 2, isFull: false, availableSlots: 2, students: [] };
+      return { count: 0, occupied: 0, capacity, isFull: false, availableSlots: capacity, students: [] };
     }
     const roomStudents = students.filter((s) => {
       if (excludeStudentId && s.id === excludeStudentId) return false;
       return (
-        s.floor_number === Number(floor) &&
+        Number(s.floor_number) === Number(floor) &&
         String(s.room_number).trim().toLowerCase() === String(room).trim().toLowerCase()
       );
     });
     const count = roomStudents.length;
     return {
       count,
-      capacity: 2,
-      isFull: count >= 2,
-      availableSlots: Math.max(0, 2 - count),
+      occupied: count,
+      capacity,
+      isFull: count >= capacity,
+      availableSlots: Math.max(0, capacity - count),
       students: roomStudents,
     };
   };
 
   // Filter based on user role:
-  // - Main Leader: can see all students across all floors/wings
-  // - Wing Leader: ONLY sees students allocated to their assigned floor & room range
+  // - Main Leader: can see all students across all floors/wings (incl. 4000 & 6000)
+  // - Wing Leader: ONLY sees students allocated to their assigned floor & rooms (incl. 4000 for 410-418, 6000 for 610-618)
   const visibleStudents = useMemo(() => {
     const isMain = (user?.role || '').toUpperCase() === ROLES.MAIN_LEADER;
-    const assignedFloor = user?.assigned_floor || user?.floor_number;
+    const assignedFloor = user?.assigned_floor ?? user?.floor_number;
     const roomStart = user?.room_start;
     const roomEnd = user?.room_end;
 
@@ -122,7 +118,7 @@ export const StudentProvider = ({ children }) => {
       // 1. Role-based scoping
       if (!isMain) {
         if (assignedFloor !== null && assignedFloor !== undefined && Number(student.floor_number) !== Number(assignedFloor)) return false;
-        if (roomStart && roomEnd && !isRoomInScope(student.room_number, roomStart, roomEnd)) {
+        if (roomStart && roomEnd && !isRoomInScope(student.room_number, roomStart, roomEnd, student.floor_number)) {
           return false;
         }
       } else if (selectedFloor !== 'ALL') {

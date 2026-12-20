@@ -1,5 +1,6 @@
 import { apiClient } from './api';
 import { isBirthdayToday, isBirthdayTomorrow } from '../utils/helpers';
+import { isRoomInWingScope } from '../utils/roomConfig';
 import { pushNotificationService } from './pushNotificationService';
 import { cloudSyncService } from './cloudSyncService';
 
@@ -70,13 +71,7 @@ export const notificationService = {
           return false;
         }
         if (user.room_start && user.room_end) {
-          const rDigits = parseInt(String(s.room_number).replace(/\D/g, ''), 10);
-          const sDigits = parseInt(String(user.room_start).replace(/\D/g, ''), 10);
-          const eDigits = parseInt(String(user.room_end).replace(/\D/g, ''), 10);
-          if (!Number.isNaN(rDigits) && !Number.isNaN(sDigits) && !Number.isNaN(eDigits)) {
-            return rDigits >= sDigits && rDigits <= eDigits;
-          }
-          return String(s.room_number) >= String(user.room_start) && String(s.room_number) <= String(user.room_end);
+          return isRoomInWingScope(s.room_number, user.room_start, user.room_end, s.floor_number);
         }
       }
       return true;

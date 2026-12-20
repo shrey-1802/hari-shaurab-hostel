@@ -12,6 +12,7 @@ import {
   formatAmbrishLabel,
   getStudyYearLabel,
 } from '../../utils/academicHelpers';
+import { formatRoomRangeLabel } from '../../utils/roomConfig';
 import {
   Building2,
   User,
@@ -175,6 +176,11 @@ export const StudentSelfRegistrationPage = () => {
       return;
     }
 
+    if (!formData.department || !formData.department.trim()) {
+      alert('Please enter your Field of Study / Department.');
+      return;
+    }
+
     if (typeof formData.is_son_of_ambrish !== 'boolean') {
       setAmbrishError('Please select whether you are a Son of Ambrish.');
       alert('Please select Yes or No for "Son of Ambrish?".');
@@ -300,15 +306,15 @@ export const StudentSelfRegistrationPage = () => {
               <span className="font-bold text-amber-400">Room {formData.room_number}</span>
             </div>
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-slate-400">Approval Status</span>
-              <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold border border-amber-500/30">
-                PENDING APPROVAL
+              <span className="text-slate-400">Registration Status</span>
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
+                REGISTERED
               </span>
             </div>
           </div>
 
           <p className="text-xs text-slate-400">
-            Assigned Leader <strong className="text-slate-200">{linkInfo.wing_leader_name}</strong> has been notified and will review your profile shortly.
+            Your details have been saved directly to the hostel directory under <strong className="text-slate-200">{linkInfo.wing_leader_name}</strong>.
           </p>
 
           <div className="py-3 px-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
@@ -339,7 +345,7 @@ export const StudentSelfRegistrationPage = () => {
               <p className="text-slate-900/90 text-xs sm:text-sm max-w-xl font-medium">
                 {linkInfo.is_all_access
                   ? 'Fill your personal, academic, and social profile. Select Floor 4 or Floor 6 and choose any available room.'
-                  : `Fill your personal, academic, and social profile. Your room assignment is locked to Floor ${linkInfo.assigned_floor} (Rooms ${linkInfo.room_start}–${linkInfo.room_end}).`}
+                  : `Fill your personal, academic, and social profile. Your room assignment is locked to Floor ${linkInfo.assigned_floor} (Rooms ${formatRoomRangeLabel(linkInfo.assigned_floor, linkInfo.room_start, linkInfo.room_end)}).`}
               </p>
             </div>
 
@@ -350,7 +356,7 @@ export const StudentSelfRegistrationPage = () => {
                 <Lock className="w-3.5 h-3.5 shrink-0" />
                 {linkInfo.is_all_access
                   ? 'All Floors Open (4 & 6)'
-                  : `Floor ${linkInfo.assigned_floor} • ${linkInfo.room_start}–${linkInfo.room_end}`}
+                  : `Floor ${linkInfo.assigned_floor} • ${formatRoomRangeLabel(linkInfo.assigned_floor, linkInfo.room_start, linkInfo.room_end)}`}
               </div>
             </div>
           </div>
@@ -408,7 +414,7 @@ export const StudentSelfRegistrationPage = () => {
               <div className="space-y-2">
                 <label className="text-xs font-bold text-slate-300 flex flex-wrap items-center justify-between gap-1">
                   <span>Select Room Number *</span>
-                  <span className="text-slate-400 text-[11px]">Max 2 Students / Room</span>
+                  <span className="text-slate-400 text-[11px]">Cap: 2 (4000/6000: Cap 6)</span>
                 </label>
                 <select
                   name="room_number"
@@ -424,7 +430,7 @@ export const StudentSelfRegistrationPage = () => {
                       value={room.room_number}
                       disabled={!room.is_available}
                     >
-                      Room {room.room_number} {room.is_available ? `(${room.available_beds} Bed Available)` : '(FULL - 2/2)'}
+                      Room {room.room_number} {room.is_available ? `(${room.available_beds}/${room.capacity || 2} ${room.available_beds === 1 ? 'Bed' : 'Beds'} Available)` : `(FULL - ${room.capacity || 2}/${room.capacity || 2})`}
                     </option>
                   ))}
                 </select>
@@ -442,15 +448,14 @@ export const StudentSelfRegistrationPage = () => {
                 {visibleRooms.map((r) => (
                   <div
                     key={`${r.floor_number}-${r.room_number}`}
-                    className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-between sm:justify-start gap-1.5 border ${
-                      r.is_available
-                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                        : 'bg-red-500/10 text-red-400 border-red-500/30 opacity-60'
-                    }`}
+                    className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-between sm:justify-start gap-1.5 border ${r.is_available
+                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                      : 'bg-red-500/10 text-red-400 border-red-500/30 opacity-60'
+                      }`}
                   >
                     <span>Room {r.room_number}</span>
                     <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-950/60 shrink-0">
-                      {r.occupied}/2
+                      {r.occupied}/{r.capacity || 2}
                     </span>
                   </div>
                 ))}
@@ -696,14 +701,13 @@ export const StudentSelfRegistrationPage = () => {
                 </>
               ) : (
                 <>
-                  <span>Submit Registration Request</span>
+                  <span>Complete Registration</span>
                   <ArrowRight className="w-5 h-5 shrink-0" />
                 </>
               )}
             </button>
             <p className="text-center text-xs text-slate-500 mt-3 leading-relaxed">
-              By submitting, your details will be routed directly to assigned Wing Leader{' '}
-              <strong className="text-slate-300">{linkInfo.wing_leader_name}</strong> for review and approval.
+              Your registration is saved immediately under <strong className="text-slate-300">{linkInfo.wing_leader_name}</strong>. No approval required.
             </p>
           </div>
 

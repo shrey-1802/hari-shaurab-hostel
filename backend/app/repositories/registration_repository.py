@@ -4,6 +4,7 @@ from sqlalchemy import select, func, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.registration_link import RegistrationLink
 from app.models.student import Student
+from app.core.room_config import get_extra_rooms_for_wing
 
 
 class RegistrationRepository:
@@ -59,7 +60,9 @@ class RegistrationRepository:
             query = query.where(Student.floor_number == floor_restriction)
 
         if room_start and room_end:
-            query = query.where(Student.room_number >= room_start, Student.room_number <= room_end)
+            extra_rooms = get_extra_rooms_for_wing(floor_restriction, room_start, room_end)
+            range_cond = and_(Student.room_number >= room_start, Student.room_number <= room_end)
+            query = query.where(or_(range_cond, Student.room_number.in_(extra_rooms)) if extra_rooms else range_cond)
 
         query = query.order_by(Student.created_at.desc())
         result = await self.db.execute(query)

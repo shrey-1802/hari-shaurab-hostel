@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from sqlalchemy import select, func, or_, extract, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.student import Student
+from app.core.room_config import get_room_capacity, get_extra_rooms_for_wing
 
 
 class StudentRepository:
@@ -52,7 +53,7 @@ class StudentRepository:
         return result.scalar() or 0
 
     async def get_room_occupancies(self, floor_number: Optional[int] = None) -> dict:
-        """Get mapping of (floor_number, room_number) -> student count."""
+        """Get mapping of (floor_number, room_number) -> occupancy & capacity (6 for 4000/6000, 2 otherwise)."""
         query = select(Student.floor_number, Student.room_number, func.count()).group_by(
             Student.floor_number, Student.room_number
         )
@@ -61,13 +62,14 @@ class StudentRepository:
         result = await self.db.execute(query)
         occupancies = {}
         for floor, room, count in result.all():
+            capacity = get_room_capacity(room)
             occupancies[f"{floor}_{room}"] = {
                 "floor_number": floor,
                 "room_number": room,
                 "occupied": count,
-                "capacity": 2,
-                "is_full": count >= 2,
-                "available_slots": max(0, 2 - count),
+                "capacity": capacity,
+                "is_full": count >= capacity,
+                "available_slots": max(0, capacity - count),
             }
         return occupancies
 
@@ -79,16 +81,19 @@ class StudentRepository:
         room_start: Optional[str] = None,
         room_end: Optional[str] = None,
     ):
-        """Helper to apply floor and room range restrictions for wing leaders."""
+        """Helper to apply floor and room range restrictions (including special rooms 4000/6000)."""
         if floor_restriction is not None:
             query = query.where(Student.floor_number == floor_restriction)
             if count_query is not None:
                 count_query = count_query.where(Student.floor_number == floor_restriction)
 
         if room_start and room_end:
-            query = query.where(Student.room_number >= room_start, Student.room_number <= room_end)
+            extra_rooms = get_extra_rooms_for_wing(floor_restriction, room_start, room_end)
+            range_cond = and_(Student.room_number >= room_start, Student.room_number <= room_end)
+            scope_cond = or_(range_cond, Student.room_number.in_(extra_rooms)) if extra_rooms else range_cond
+            query = query.where(scope_cond)
             if count_query is not None:
-                count_query = count_query.where(Student.room_number >= room_start, Student.room_number <= room_end)
+                count_query = count_query.where(scope_cond)
 
         if count_query is not None:
             return query, count_query

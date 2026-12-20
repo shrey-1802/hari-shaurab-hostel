@@ -19,13 +19,14 @@ import {
 import { formatDate, isBirthdayToday, isBirthdayTomorrow } from '../../utils/helpers';
 
 import { ShareRegistrationLinkCard } from '../../components/registration/ShareRegistrationLinkCard';
-import { PendingRegistrationsList } from '../../components/registration/PendingRegistrationsList';
 import { RoomOccupancyWidget } from '../../components/dashboard/RoomOccupancyWidget';
+import { formatRoomRangeLabel } from '../../utils/roomConfig';
 
 export const WingLeaderDashboard = () => {
   const { user } = useAuth();
-  const { visibleStudents, stats, fetchStudents } = useStudents();
-  const assignedFloor = user?.assigned_floor || 4;
+  const { visibleStudents } = useStudents();
+  const assignedFloor = user?.assigned_floor ?? user?.floor_number ?? 4;
+  const roomRangeLabel = formatRoomRangeLabel(assignedFloor, user?.room_start, user?.room_end);
 
   const floorStudents = visibleStudents;
   const floorApproachingBirthdays = floorStudents.filter(s => isBirthdayToday(s.dob) || isBirthdayTomorrow(s.dob));
@@ -43,7 +44,7 @@ export const WingLeaderDashboard = () => {
             Floor {assignedFloor} Residence Overview
           </h2>
           <p className="text-amber-100 text-xs sm:text-sm">
-            Managing {floorStudents.length} assigned residents • Proactive birthday notifications & manual WhatsApp wishing
+            Managing {floorStudents.length} assigned residents (Rooms {roomRangeLabel}) • Proactive birthday alerts &amp; direct WhatsApp wishing
           </p>
         </div>
 
@@ -95,10 +96,7 @@ export const WingLeaderDashboard = () => {
         </Card>
       </div>
 
-      {/* Pending Student Registrations Review Section */}
-      <PendingRegistrationsList onStatusChange={fetchStudents} />
-
-      {/* Live Room Occupancy Widget (Strictly scoped to allotted rooms) */}
+      {/* Live Room Occupancy Widget (Strictly scoped to allotted rooms incl. 4000/6000) */}
       <RoomOccupancyWidget
         floorFilter={assignedFloor}
         roomStart={user?.room_start}

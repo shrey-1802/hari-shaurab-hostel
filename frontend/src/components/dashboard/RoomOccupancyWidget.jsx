@@ -21,7 +21,7 @@ export const RoomOccupancyWidget = ({ floorFilter = null, roomStart = null, room
       if (roomStart && roomEnd) {
         const filtered = {};
         Object.entries(data).forEach(([k, v]) => {
-          if (isRoomInScope(v.room_number, roomStart, roomEnd)) {
+          if (isRoomInScope(v.room_number, roomStart, roomEnd, floorFilter ?? v.floor_number)) {
             filtered[k] = v;
           }
         });
@@ -47,11 +47,11 @@ export const RoomOccupancyWidget = ({ floorFilter = null, roomStart = null, room
             Room Occupancy Dashboard
           </h3>
           <p className="text-xs text-gray-500">
-            Live occupancy & remaining bed availability (Max 2 students / room)
+            Live occupancy &amp; remaining bed availability (2/room • 6 for Rooms 4000 &amp; 6000)
           </p>
         </div>
         <Badge variant="gold" size="sm" className="font-bold">
-          Rule: Max 2 Per Room
+          Cap: 2 (4000/6000: 6)
         </Badge>
       </div>
 
@@ -64,6 +64,7 @@ export const RoomOccupancyWidget = ({ floorFilter = null, roomStart = null, room
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
           {list.map((item) => {
+            const cap = item.capacity || 2;
             const isFull = item.is_full;
             const available = item.available_slots;
 
@@ -78,12 +79,12 @@ export const RoomOccupancyWidget = ({ floorFilter = null, roomStart = null, room
                     : 'bg-emerald-50/50 border-emerald-200'
                 }`}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="font-extrabold text-[#4A4A4A] text-sm">
                     Room {item.room_number}
                   </span>
                   <Badge variant={isFull ? 'danger' : available === 1 ? 'gold' : 'success'} size="sm">
-                    {item.occupied}/2 Occupied
+                    {item.occupied}/{cap} Occupied
                   </Badge>
                 </div>
 
@@ -92,7 +93,7 @@ export const RoomOccupancyWidget = ({ floorFilter = null, roomStart = null, room
                     className={`h-full rounded-full transition-all duration-300 ${
                       isFull ? 'bg-red-500' : available === 1 ? 'bg-amber-500' : 'bg-emerald-500'
                     }`}
-                    style={{ width: `${(item.occupied / 2) * 100}%` }}
+                    style={{ width: `${Math.min(100, (item.occupied / cap) * 100)}%` }}
                   />
                 </div>
 
@@ -103,7 +104,7 @@ export const RoomOccupancyWidget = ({ floorFilter = null, roomStart = null, room
                       isFull ? 'text-red-600 uppercase font-black' : available === 1 ? 'text-amber-700' : 'text-emerald-700'
                     }
                   >
-                    {isFull ? 'FULL' : `${available} Bed ${available === 1 ? 'Available' : 'Available'}`}
+                    {isFull ? 'FULL' : `${available} ${available === 1 ? 'Bed' : 'Beds'} Available`}
                   </span>
                 </div>
               </div>
