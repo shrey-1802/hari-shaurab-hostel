@@ -13,7 +13,7 @@ export const Card = ({
     <motion.div
       whileHover={hover ? { y: -4, transition: { duration: 0.2 } } : {}}
       onClick={onClick}
-      className={`rounded-[24px] bg-white border border-[#DADADA]/80 p-6 shadow-soft-sm transition-all duration-300 ${
+      className={`rounded-[20px] sm:rounded-[24px] bg-white border border-[#DADADA]/80 p-4 sm:p-6 shadow-soft-sm transition-all duration-300 min-w-0 ${
         glass ? 'glass-card' : ''
       } ${hover ? 'hover:shadow-soft-md hover:border-gold-300/80' : ''} ${className}`}
       {...props}

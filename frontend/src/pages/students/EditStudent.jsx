@@ -6,7 +6,18 @@ import { useNotifications } from '../../context/NotificationContext';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
+import {
+  SonOfAmbrishField,
+  YearAndCgpaFields,
+} from '../../components/students/StudentExtraFormFields';
 import { FLOORS, DEPARTMENTS } from '../../utils/constants';
+import {
+  parseSemesterCgpas,
+  parseAmbrishBoolean,
+  cleanSemesterCgpasForYear,
+  validateSemesterCgpas,
+  formatSemesterResultSummary,
+} from '../../utils/academicHelpers';
 import { ArrowLeft, Edit3, Upload, Users, Building2, GraduationCap, Phone } from 'lucide-react';
 
 export const EditStudent = () => {
@@ -25,10 +36,12 @@ export const EditStudent = () => {
   useEffect(() => {
     const student = students.find((s) => s.id === id);
     if (student) {
-      // Normalize: ensure dob is set (may come as date_of_birth from API)
       setFormData({
         ...student,
         dob: student.dob || student.date_of_birth || '',
+        is_son_of_ambrish: parseAmbrishBoolean(student.is_son_of_ambrish),
+        study_year: student.study_year ? Number(student.study_year) : '',
+        semester_cgpas: parseSemesterCgpas(student.semester_cgpas),
       });
     }
   }, [id, students]);
@@ -86,6 +99,24 @@ export const EditStudent = () => {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
+  const handleAmbrishChange = (val) => {
+    setFormData((prev) => ({ ...prev, is_son_of_ambrish: val }));
+  };
+
+  const handleStudyYearChange = (yearVal) => {
+    setFormData((prev) => ({ ...prev, study_year: yearVal }));
+  };
+
+  const handleCgpaChange = (semKey, value) => {
+    setFormData((prev) => ({
+      ...prev,
+      semester_cgpas: {
+        ...prev.semester_cgpas,
+        [semKey]: value,
+      },
+    }));
+  };
+
   const handleImageChange = (e) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -118,10 +149,29 @@ export const EditStudent = () => {
       return;
     }
 
+    // 3. Validate semester CGPAs if entered
+    const cgpaErr = validateSemesterCgpas(formData.study_year, formData.semester_cgpas);
+    if (cgpaErr) {
+      showToast(cgpaErr, 'error');
+      return;
+    }
+
     setLoading(true);
     try {
+      const cleanedCgpas = cleanSemesterCgpasForYear(formData.study_year, formData.semester_cgpas);
+      const summaryResult = formatSemesterResultSummary(
+        formData.study_year,
+        cleanedCgpas,
+        formData.semester_result
+      );
+
       const submitData = {
         ...formData,
+        is_son_of_ambrish:
+          typeof formData.is_son_of_ambrish === 'boolean' ? formData.is_son_of_ambrish : false,
+        study_year: formData.study_year ? Number(formData.study_year) : null,
+        semester_cgpas: cleanedCgpas,
+        semester_result: summaryResult,
         date_of_birth: formData.dob,
       };
       await updateStudent(formData.id, submitData);
@@ -137,46 +187,46 @@ export const EditStudent = () => {
   const roomsList = floorRoomList();
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
+    <div className="space-y-4 sm:space-y-6 max-w-4xl mx-auto w-full min-w-0">
       {/* Top Bar */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <Link
           to={`/student/${id}`}
-          className="inline-flex items-center gap-2 text-xs font-bold text-gray-500 hover:text-gold-600 transition-colors bg-white px-3.5 py-2 rounded-xl border border-gray-200 shadow-soft-sm"
+          className="inline-flex items-center gap-2 text-xs font-bold text-gray-500 hover:text-gold-600 transition-colors bg-white px-3.5 py-2.5 rounded-xl border border-gray-200 shadow-soft-sm"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 shrink-0" />
           Cancel & Return
         </Link>
-        <span className="text-xs font-bold text-gold-600 bg-gold-50 px-3 py-1.5 rounded-full border border-gold-200">
+        <span className="text-[11px] sm:text-xs font-bold text-gold-600 bg-gold-50 px-3 py-1.5 rounded-full border border-gold-200">
           Edit Mode (Max 2 / Room)
         </span>
       </div>
 
       <Card>
-        <div className="flex items-center gap-3 pb-4 mb-6 border-b border-gray-100">
-          <div className="w-10 h-10 rounded-2xl bg-gold-50 text-gold-600 flex items-center justify-center">
+        <div className="flex items-start sm:items-center gap-3 pb-4 mb-5 sm:mb-6 border-b border-gray-100">
+          <div className="w-10 h-10 rounded-2xl bg-gold-50 text-gold-600 flex items-center justify-center shrink-0">
             <Edit3 className="w-5 h-5" />
           </div>
-          <div>
-            <h2 className="text-xl font-extrabold text-[#4A4A4A]">Edit Student Record</h2>
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-xl font-extrabold text-[#4A4A4A]">Edit Student Record</h2>
             <p className="text-xs text-gray-500">Update contact, room allocation, or academic information</p>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-8">
+        <form onSubmit={handleSubmit} className="space-y-6 sm:space-y-8">
           {/* Photo */}
-          <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200/80 flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
-            <div className="w-24 h-24 rounded-full p-1 bg-gradient-to-tr from-gold-400 to-amber-300 shadow-soft-sm shrink-0">
+          <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200/80 flex flex-col sm:flex-row items-center gap-4 sm:gap-6 text-center sm:text-left">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full p-1 bg-gradient-to-tr from-gold-400 to-amber-300 shadow-soft-sm shrink-0">
               <img
                 src={formData.profile_image_url}
                 alt="Profile Preview"
                 className="w-full h-full rounded-full object-cover"
               />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2 w-full sm:w-auto">
               <h4 className="text-sm font-bold text-[#4A4A4A]">Change Profile Picture</h4>
-              <label className="inline-flex items-center gap-2 text-xs font-bold bg-white text-gold-700 px-4 py-2 rounded-xl border border-gold-300 hover:bg-gold-50 cursor-pointer shadow-soft-sm">
-                <Upload className="w-3.5 h-3.5" />
+              <label className="inline-flex items-center justify-center gap-2 text-xs font-bold bg-white text-gold-700 px-4 py-2.5 rounded-xl border border-gold-300 hover:bg-gold-50 cursor-pointer shadow-soft-sm w-full sm:w-auto">
+                <Upload className="w-3.5 h-3.5 shrink-0" />
                 <span>Upload New Photo</span>
                 <input type="file" accept="image/*" onChange={handleImageChange} className="hidden" />
               </label>
@@ -184,11 +234,11 @@ export const EditStudent = () => {
           </div>
 
           {/* Section 1 */}
-          <div className="space-y-4">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2">
-              <Users className="w-4 h-4" /> 1. Personal & Contact Details
+          <section className="space-y-4">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2 border-b border-gray-100 pb-2">
+              <Users className="w-4 h-4 shrink-0" /> 1. Personal & Contact Details
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input
                 label="Full Name *"
                 name="full_name"
@@ -207,6 +257,8 @@ export const EditStudent = () => {
               <Input
                 label="Student Mobile *"
                 name="student_mobile"
+                type="tel"
+                inputMode="tel"
                 value={formData.student_mobile}
                 onChange={handleChange}
                 required
@@ -214,18 +266,29 @@ export const EditStudent = () => {
               <Input
                 label="WhatsApp Number"
                 name="whatsapp_number"
-                value={formData.whatsapp_number}
+                type="tel"
+                inputMode="tel"
+                value={formData.whatsapp_number || ''}
                 onChange={handleChange}
               />
+
+              {/* Son of Ambrish? */}
+              <div className="md:col-span-2 pt-1">
+                <SonOfAmbrishField
+                  value={formData.is_son_of_ambrish}
+                  onChange={handleAmbrishChange}
+                  theme="light"
+                />
+              </div>
             </div>
-          </div>
+          </section>
 
           {/* Section 2 */}
-          <div className="space-y-4">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2">
-              <Building2 className="w-4 h-4" /> 2. Room & Floor Allocation (2 Students / Room)
+          <section className="space-y-4">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2 border-b border-gray-100 pb-2">
+              <Building2 className="w-4 h-4 shrink-0" /> 2. Room & Floor Allocation (2 Students / Room)
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-[#4A4A4A] uppercase tracking-wider mb-2">
                   Floor Number *
@@ -235,7 +298,7 @@ export const EditStudent = () => {
                   value={formData.floor_number}
                   onChange={handleChange}
                   disabled={!isMainLeader}
-                  className="w-full h-[52px] px-4 bg-white border border-[#DADADA] rounded-[14px] text-sm text-[#4A4A4A] focus:outline-none focus:border-gold-500 font-semibold disabled:bg-gray-100"
+                  className="w-full h-12 sm:h-[52px] px-3.5 sm:px-4 bg-white border border-[#DADADA] rounded-[14px] text-base sm:text-sm text-[#4A4A4A] focus:outline-none focus:border-gold-500 font-semibold disabled:bg-gray-100"
                 >
                   {FLOORS.map((f) => (
                     <option key={f} value={f}>
@@ -254,7 +317,7 @@ export const EditStudent = () => {
                   value={formData.room_number}
                   onChange={handleChange}
                   required
-                  className="w-full h-[52px] px-4 bg-white border border-[#DADADA] rounded-[14px] text-sm text-[#4A4A4A] focus:outline-none focus:border-gold-500 focus:ring-4 focus:ring-gold-100 font-medium"
+                  className="w-full h-12 sm:h-[52px] px-3.5 sm:px-4 bg-white border border-[#DADADA] rounded-[14px] text-base sm:text-sm text-[#4A4A4A] focus:outline-none focus:border-gold-500 focus:ring-4 focus:ring-gold-100 font-medium"
                 >
                   <option value="">-- Choose Assigned Room --</option>
                   {roomsList.map((r) => (
@@ -274,15 +337,14 @@ export const EditStudent = () => {
             {/* Room Occupancy Indicator Banner */}
             {selectedRoomOccupancy && (
               <div
-                className={`p-3.5 rounded-2xl text-xs font-medium border flex items-center justify-between ${
-                  selectedRoomOccupancy.isFull
+                className={`p-3.5 rounded-2xl text-xs font-medium border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${selectedRoomOccupancy.isFull
                     ? 'bg-red-50 border-red-200 text-red-700'
                     : selectedRoomOccupancy.count === 1
-                    ? 'bg-amber-50 border-amber-200 text-amber-800'
-                    : 'bg-green-50 border-green-200 text-green-800'
-                }`}
+                      ? 'bg-amber-50 border-amber-200 text-amber-800'
+                      : 'bg-green-50 border-green-200 text-green-800'
+                  }`}
               >
-                <div>
+                <div className="min-w-0">
                   <span className="font-bold">
                     Room {formData.room_number} Status:{' '}
                   </span>
@@ -297,19 +359,19 @@ export const EditStudent = () => {
                     <span>Current student is the sole resident or room is empty.</span>
                   )}
                 </div>
-                <span className="font-black px-2.5 py-1 rounded-xl bg-white border shadow-sm">
+                <span className="font-black px-2.5 py-1 rounded-xl bg-white border shadow-sm shrink-0 w-fit">
                   {selectedRoomOccupancy.count + 1} / 2 Total Slots
                 </span>
               </div>
             )}
-          </div>
+          </section>
 
           {/* Section 3 */}
-          <div className="space-y-4">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2">
-              <GraduationCap className="w-4 h-4" /> 3. Academic Details
+          <section className="space-y-4">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2 border-b border-gray-100 pb-2">
+              <GraduationCap className="w-4 h-4 shrink-0" /> 3. Academic Details
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input
                 label="College / University *"
                 name="college_name"
@@ -330,7 +392,7 @@ export const EditStudent = () => {
                   onChange={handleChange}
                   placeholder="e.g. Computer Science, Commerce, B.Pharmacy..."
                   required
-                  className="w-full h-[52px] px-4 bg-white border border-[#DADADA] rounded-[14px] text-sm text-[#4A4A4A] focus:outline-none focus:border-gold-500 focus:ring-4 focus:ring-gold-100 font-medium"
+                  className="w-full h-12 sm:h-[52px] px-3.5 sm:px-4 bg-white border border-[#DADADA] rounded-[14px] text-base sm:text-sm text-[#4A4A4A] focus:outline-none focus:border-gold-500 focus:ring-4 focus:ring-gold-100 font-medium"
                 />
                 <datalist id="dept-suggestions-edit">
                   {DEPARTMENTS.map((d) => (
@@ -339,27 +401,35 @@ export const EditStudent = () => {
                 </datalist>
               </div>
 
-              <Input
-                label="Semester Result / CGPA"
-                name="semester_result"
-                value={formData.semester_result}
-                onChange={handleChange}
-              />
-              <Input
-                label="Hobby"
-                name="hobby"
-                value={formData.hobby}
-                onChange={handleChange}
-              />
+              {/* Dynamic Year of Studying + Semester CGPA */}
+              <div className="md:col-span-2">
+                <YearAndCgpaFields
+                  studyYear={formData.study_year}
+                  semesterCgpas={formData.semester_cgpas}
+                  onYearChange={handleStudyYearChange}
+                  onCgpaChange={handleCgpaChange}
+                  legacyResult={formData.semester_result}
+                  theme="light"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <Input
+                  label="Hobby"
+                  name="hobby"
+                  value={formData.hobby}
+                  onChange={handleChange}
+                />
+              </div>
             </div>
-          </div>
+          </section>
 
           {/* Section 4 */}
-          <div className="space-y-4">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2">
-              <Phone className="w-4 h-4" /> 4. Parent Details & Friends
+          <section className="space-y-4">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2 border-b border-gray-100 pb-2">
+              <Phone className="w-4 h-4 shrink-0" /> 4. Parent Details & Friends
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input
                 label="Parent Name *"
                 name="parent_name"
@@ -370,6 +440,8 @@ export const EditStudent = () => {
               <Input
                 label="Parent Mobile *"
                 name="parent_mobile"
+                type="tel"
+                inputMode="tel"
                 value={formData.parent_mobile}
                 onChange={handleChange}
                 required
@@ -387,15 +459,22 @@ export const EditStudent = () => {
                 onChange={handleChange}
               />
             </div>
-          </div>
+          </section>
 
-          <div className="flex items-center justify-end gap-3 pt-6 border-t border-gray-100">
-            <Link to={`/student/${formData.id}`}>
-              <Button variant="secondary" size="lg">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-3 pt-5 sm:pt-6 border-t border-gray-100">
+            <Link to={`/student/${formData.id}`} className="w-full sm:w-auto">
+              <Button variant="secondary" size="lg" className="w-full sm:w-auto">
                 Cancel
               </Button>
             </Link>
-            <Button type="submit" variant="primary" size="lg" isLoading={loading} icon={Edit3}>
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              isLoading={loading}
+              icon={Edit3}
+              className="w-full sm:w-auto"
+            >
               Save Modifications
             </Button>
           </div>

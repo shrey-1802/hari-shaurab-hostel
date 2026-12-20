@@ -6,7 +6,16 @@ import { useNotifications } from '../../context/NotificationContext';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
+import {
+  SonOfAmbrishField,
+  YearAndCgpaFields,
+} from '../../components/students/StudentExtraFormFields';
 import { FLOORS, DEPARTMENTS } from '../../utils/constants';
+import {
+  cleanSemesterCgpasForYear,
+  validateSemesterCgpas,
+  formatSemesterResultSummary,
+} from '../../utils/academicHelpers';
 import { usePageTitle } from '../../utils/usePageTitle';
 import {
   ArrowLeft,
@@ -16,8 +25,6 @@ import {
   Users,
   GraduationCap,
   Phone,
-  Plus,
-  X,
 } from 'lucide-react';
 
 import { ShareRegistrationLinkCard } from '../../components/registration/ShareRegistrationLinkCard';
@@ -34,15 +41,19 @@ export const AddStudent = () => {
   const roomEnd = user?.room_end;
 
   const [loading, setLoading] = useState(false);
+  const [ambrishError, setAmbrishError] = useState('');
   const [formData, setFormData] = useState({
     full_name: '',
     student_number: '',
     dob: '',
     student_mobile: '',
+    is_son_of_ambrish: null,
     parent_name: '',
     parent_mobile: '',
     college_name: '',
     department: '',
+    study_year: '',
+    semester_cgpas: {},
     semester_result: '',
     hobby: '',
     hostel_friends: '',
@@ -80,6 +91,25 @@ export const AddStudent = () => {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
+  const handleAmbrishChange = (val) => {
+    setAmbrishError('');
+    setFormData((prev) => ({ ...prev, is_son_of_ambrish: val }));
+  };
+
+  const handleStudyYearChange = (yearVal) => {
+    setFormData((prev) => ({ ...prev, study_year: yearVal }));
+  };
+
+  const handleCgpaChange = (semKey, value) => {
+    setFormData((prev) => ({
+      ...prev,
+      semester_cgpas: {
+        ...prev.semester_cgpas,
+        [semKey]: value,
+      },
+    }));
+  };
+
   const handleImageChange = (e) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -112,7 +142,21 @@ export const AddStudent = () => {
       return;
     }
 
-    // 3. Validate wing leader room range
+    // 3. Validate Son of Ambrish selection
+    if (typeof formData.is_son_of_ambrish !== 'boolean') {
+      setAmbrishError('Please select whether the student is a Son of Ambrish.');
+      showToast('Please select Yes or No for "Son of Ambrish?".', 'error');
+      return;
+    }
+
+    // 4. Validate Year / Semester CGPA values
+    const cgpaErr = validateSemesterCgpas(formData.study_year, formData.semester_cgpas);
+    if (cgpaErr) {
+      showToast(cgpaErr, 'error');
+      return;
+    }
+
+    // 5. Validate wing leader room range
     if (!isMainLeader && roomStart && roomEnd) {
       if (!isRoomInScope(formData.room_number, roomStart, roomEnd)) {
         showToast(`Access denied: You are assigned to rooms ${roomStart}–${roomEnd} only.`, 'error');
@@ -120,7 +164,7 @@ export const AddStudent = () => {
       }
     }
 
-    // 4. Validate max room capacity = 2
+    // 6. Validate max room capacity = 2
     const occ = getRoomOccupancy(formData.floor_number, formData.room_number);
     if (occ.isFull) {
       showToast(
@@ -130,7 +174,7 @@ export const AddStudent = () => {
       return;
     }
 
-    // 5. Validate student number
+    // 7. Validate student number
     if (!formData.student_number.trim()) {
       showToast('Student Number / Enrollment ID is required.', 'error');
       return;
@@ -138,8 +182,18 @@ export const AddStudent = () => {
 
     setLoading(true);
     try {
+      const cleanedCgpas = cleanSemesterCgpasForYear(formData.study_year, formData.semester_cgpas);
+      const summaryResult = formatSemesterResultSummary(
+        formData.study_year,
+        cleanedCgpas,
+        formData.semester_result
+      );
+
       const submitData = {
         ...formData,
+        study_year: formData.study_year ? Number(formData.study_year) : null,
+        semester_cgpas: cleanedCgpas,
+        semester_result: summaryResult,
         date_of_birth: formData.dob,
         whatsapp_number: formData.student_mobile,
       };
@@ -154,22 +208,23 @@ export const AddStudent = () => {
   };
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
-      <div className="flex items-center justify-between">
+    <div className="space-y-4 sm:space-y-6 max-w-4xl mx-auto w-full min-w-0">
+      {/* Top Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
         <Link
           to="/students"
-          className="inline-flex items-center gap-2 text-xs font-bold text-gray-500 hover:text-gold-600 transition-colors bg-white px-3.5 py-2 rounded-xl border border-gray-200 shadow-soft-sm"
+          className="inline-flex items-center justify-center sm:justify-start gap-2 text-xs font-bold text-gray-500 hover:text-gold-600 transition-colors bg-white px-3.5 py-2.5 rounded-xl border border-gray-200 shadow-soft-sm w-fit"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 shrink-0" />
           Back to Directory
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {!isMainLeader && roomStart && (
-            <span className="text-xs font-bold text-gray-600 bg-gray-100 px-3 py-1.5 rounded-full border border-gray-200">
+            <span className="text-[11px] sm:text-xs font-bold text-gray-600 bg-gray-100 px-3 py-1.5 rounded-full border border-gray-200">
               Assigned Rooms: {roomStart}–{roomEnd}
             </span>
           )}
-          <span className="text-xs font-bold text-gold-600 bg-gold-50 px-3 py-1.5 rounded-full border border-gold-200">
+          <span className="text-[11px] sm:text-xs font-bold text-gold-600 bg-gold-50 px-3 py-1.5 rounded-full border border-gold-200">
             Max 2 Students / Room
           </span>
         </div>
@@ -180,49 +235,54 @@ export const AddStudent = () => {
 
       {/* Option 2: Register Student Manually */}
       <Card>
-        <div className="flex items-center gap-3 pb-4 mb-6 border-b border-gray-100">
-          <div className="w-10 h-10 rounded-2xl bg-gold-50 text-gold-600 flex items-center justify-center">
+        <div className="flex items-start sm:items-center gap-3 pb-4 mb-5 sm:mb-6 border-b border-gray-100">
+          <div className="w-10 h-10 rounded-2xl bg-gold-50 text-gold-600 flex items-center justify-center shrink-0">
             <UserPlus className="w-5 h-5" />
           </div>
-          <div>
-            <h2 className="text-xl font-extrabold text-[#4A4A4A]">Option 2: Register Resident Profile Manually</h2>
-            <p className="text-xs text-gray-500">
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-xl font-extrabold text-[#4A4A4A] leading-snug">
+              Option 2: Register Resident Profile Manually
+            </h2>
+            <p className="text-xs text-gray-500 mt-0.5">
               Direct manual student profile entry with strict room allocation (2 students per room capacity)
             </p>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-8">
-          <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200/80 flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
-            <div className="w-24 h-24 rounded-full p-1 bg-gradient-to-tr from-gold-400 to-amber-300 shadow-soft-sm shrink-0">
+        <form onSubmit={handleSubmit} className="space-y-6 sm:space-y-8">
+          {/* Photo Upload */}
+          <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200/80 flex flex-col sm:flex-row items-center gap-4 sm:gap-6 text-center sm:text-left">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full p-1 bg-gradient-to-tr from-gold-400 to-amber-300 shadow-soft-sm shrink-0">
               <img
                 src={formData.profile_image_url}
                 alt="Profile Preview"
                 className="w-full h-full rounded-full object-cover"
               />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2 w-full sm:w-auto">
               <h4 className="text-sm font-bold text-[#4A4A4A]">Student Profile Photo</h4>
               <p className="text-xs text-gray-500">Supports JPG, PNG with automatic circle thumbnail formatting</p>
-              <label className="inline-flex items-center gap-2 text-xs font-bold bg-white text-gold-700 px-4 py-2 rounded-xl border border-gold-300 hover:bg-gold-50 cursor-pointer shadow-soft-sm">
-                <Upload className="w-3.5 h-3.5" />
+              <label className="inline-flex items-center justify-center gap-2 text-xs font-bold bg-white text-gold-700 px-4 py-2.5 rounded-xl border border-gold-300 hover:bg-gold-50 cursor-pointer shadow-soft-sm w-full sm:w-auto">
+                <Upload className="w-3.5 h-3.5 shrink-0" />
                 <span>Upload New Photo</span>
                 <input type="file" accept="image/*" onChange={handleImageChange} className="hidden" />
               </label>
             </div>
           </div>
 
-          <div className="space-y-4">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2">
-              <Users className="w-4 h-4" /> 1. Personal & Contact Details
+          {/* Section 1: Personal & Contact */}
+          <section className="space-y-4">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2 border-b border-gray-100 pb-2">
+              <Users className="w-4 h-4 shrink-0" /> 1. Personal & Contact Details
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input
                 label="Full Name *"
                 name="full_name"
                 value={formData.full_name}
                 onChange={handleChange}
                 placeholder="e.g. Siddharth Sharma"
+                autoComplete="name"
                 required
               />
               <Input
@@ -234,7 +294,7 @@ export const AddStudent = () => {
                 required
               />
               <Input
-                label="Date of Birth * (Format: DD/MM/YYYY)"
+                label="Date of Birth * (DD/MM/YYYY)"
                 name="dob"
                 type="date"
                 max={new Date().toISOString().split('T')[0]}
@@ -245,19 +305,34 @@ export const AddStudent = () => {
               <Input
                 label="WhatsApp Number * (Compulsory)"
                 name="student_mobile"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
                 value={formData.student_mobile}
                 onChange={handleChange}
                 placeholder="+91 98765 43210"
                 required
               />
-            </div>
-          </div>
 
-          <div className="space-y-4">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2">
-              <Building2 className="w-4 h-4" /> 2. Room & Floor Allocation (2 Students / Room)
+              {/* Son of Ambrish? */}
+              <div className="md:col-span-2 pt-1">
+                <SonOfAmbrishField
+                  value={formData.is_son_of_ambrish}
+                  onChange={handleAmbrishChange}
+                  required
+                  theme="light"
+                  error={ambrishError}
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Section 2: Room & Floor Allocation */}
+          <section className="space-y-4">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2 border-b border-gray-100 pb-2">
+              <Building2 className="w-4 h-4 shrink-0" /> 2. Room & Floor Allocation (2 Students / Room)
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-[#4A4A4A] uppercase tracking-wider mb-2">
                   Floor Number *
@@ -267,7 +342,7 @@ export const AddStudent = () => {
                   value={formData.floor_number}
                   onChange={handleChange}
                   disabled={!isMainLeader}
-                  className="w-full h-[52px] px-4 bg-white border border-[#DADADA] rounded-[14px] text-sm text-[#4A4A4A] focus:outline-none focus:border-gold-500 focus:ring-4 focus:ring-gold-100 font-medium disabled:bg-gray-50 disabled:cursor-not-allowed"
+                  className="w-full h-12 sm:h-[52px] px-3.5 sm:px-4 bg-white border border-[#DADADA] rounded-[14px] text-base sm:text-sm text-[#4A4A4A] focus:outline-none focus:border-gold-500 focus:ring-4 focus:ring-gold-100 font-medium disabled:bg-gray-50 disabled:cursor-not-allowed"
                 >
                   {FLOORS.map((f) => (
                     <option key={f} value={f}>
@@ -286,7 +361,7 @@ export const AddStudent = () => {
                   value={formData.room_number}
                   onChange={handleChange}
                   required
-                  className="w-full h-[52px] px-4 bg-white border border-[#DADADA] rounded-[14px] text-sm text-[#4A4A4A] focus:outline-none focus:border-gold-500 focus:ring-4 focus:ring-gold-100 font-medium"
+                  className="w-full h-12 sm:h-[52px] px-3.5 sm:px-4 bg-white border border-[#DADADA] rounded-[14px] text-base sm:text-sm text-[#4A4A4A] focus:outline-none focus:border-gold-500 focus:ring-4 focus:ring-gold-100 font-medium"
                 >
                   <option value="">-- Choose Assigned Room --</option>
                   {floorRoomList.map((r) => (
@@ -306,7 +381,7 @@ export const AddStudent = () => {
             {/* Room Occupancy Indicator Banner */}
             {selectedRoomOccupancy && (
               <div
-                className={`p-3.5 rounded-2xl text-xs font-medium border flex items-center justify-between ${
+                className={`p-3.5 rounded-2xl text-xs font-medium border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
                   selectedRoomOccupancy.isFull
                     ? 'bg-red-50 border-red-200 text-red-700'
                     : selectedRoomOccupancy.count === 1
@@ -314,7 +389,7 @@ export const AddStudent = () => {
                     : 'bg-green-50 border-green-200 text-green-800'
                 }`}
               >
-                <div>
+                <div className="min-w-0">
                   <span className="font-bold">
                     Room {formData.room_number} Status:{' '}
                   </span>
@@ -329,18 +404,19 @@ export const AddStudent = () => {
                     <span>Empty room (2 of 2 slots available).</span>
                   )}
                 </div>
-                <span className="font-black px-2.5 py-1 rounded-xl bg-white border shadow-sm">
+                <span className="font-black px-2.5 py-1 rounded-xl bg-white border shadow-sm shrink-0 w-fit">
                   {selectedRoomOccupancy.count} / 2 Allocated
                 </span>
               </div>
             )}
-          </div>
+          </section>
 
-          <div className="space-y-4">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2">
-              <GraduationCap className="w-4 h-4" /> 3. Academic Details
+          {/* Section 3: Academic Details */}
+          <section className="space-y-4">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2 border-b border-gray-100 pb-2">
+              <GraduationCap className="w-4 h-4 shrink-0" /> 3. Academic Details
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input
                 label="College / University *"
                 name="college_name"
@@ -361,7 +437,7 @@ export const AddStudent = () => {
                   onChange={handleChange}
                   placeholder="e.g. Computer Science, Commerce, B.Pharmacy..."
                   required
-                  className="w-full h-[52px] px-4 bg-white border border-[#DADADA] rounded-[14px] text-sm text-[#4A4A4A] focus:outline-none focus:border-gold-500 focus:ring-4 focus:ring-gold-100 font-medium"
+                  className="w-full h-12 sm:h-[52px] px-3.5 sm:px-4 bg-white border border-[#DADADA] rounded-[14px] text-base sm:text-sm text-[#4A4A4A] focus:outline-none focus:border-gold-500 focus:ring-4 focus:ring-gold-100 font-medium"
                 />
                 <datalist id="dept-suggestions">
                   {DEPARTMENTS.map((d) => (
@@ -370,29 +446,36 @@ export const AddStudent = () => {
                 </datalist>
               </div>
 
-              <Input
-                label="Semester Result / CGPA"
-                name="semester_result"
-                value={formData.semester_result}
-                onChange={handleChange}
-                placeholder="e.g. 8.75 CGPA (4th Sem)"
-              />
+              {/* Dynamic Year of Studying + Semester CGPA */}
+              <div className="md:col-span-2">
+                <YearAndCgpaFields
+                  studyYear={formData.study_year}
+                  semesterCgpas={formData.semester_cgpas}
+                  onYearChange={handleStudyYearChange}
+                  onCgpaChange={handleCgpaChange}
+                  requiredYear={true}
+                  theme="light"
+                />
+              </div>
 
-              <Input
-                label="Hobby / Interests"
-                name="hobby"
-                value={formData.hobby}
-                onChange={handleChange}
-                placeholder="Type any hobby, such as Cricket, Drawing, Coding, Reading..."
-              />
+              <div className="md:col-span-2">
+                <Input
+                  label="Hobby / Interests"
+                  name="hobby"
+                  value={formData.hobby}
+                  onChange={handleChange}
+                  placeholder="Type any hobby, such as Cricket, Drawing, Coding, Reading..."
+                />
+              </div>
             </div>
-          </div>
+          </section>
 
-          <div className="space-y-4">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2">
-              <Phone className="w-4 h-4" /> 4. Parent Details & Friends
+          {/* Section 4: Parent Details & Friends */}
+          <section className="space-y-4">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2 border-b border-gray-100 pb-2">
+              <Phone className="w-4 h-4 shrink-0" /> 4. Parent Details & Friends
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input
                 label="Parent Name *"
                 name="parent_name"
@@ -404,6 +487,8 @@ export const AddStudent = () => {
               <Input
                 label="Parent Mobile Number *"
                 name="parent_mobile"
+                type="tel"
+                inputMode="tel"
                 value={formData.parent_mobile}
                 onChange={handleChange}
                 placeholder="+91 98765 11111"
@@ -424,15 +509,22 @@ export const AddStudent = () => {
                 placeholder="e.g. Nitin, Vivek"
               />
             </div>
-          </div>
+          </section>
 
-          <div className="flex items-center justify-end gap-3 pt-6 border-t border-gray-100">
-            <Link to="/students">
-              <Button variant="secondary" size="lg">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-3 pt-5 sm:pt-6 border-t border-gray-100">
+            <Link to="/students" className="w-full sm:w-auto">
+              <Button variant="secondary" size="lg" className="w-full sm:w-auto">
                 Cancel
               </Button>
             </Link>
-            <Button type="submit" variant="primary" size="lg" isLoading={loading} icon={UserPlus}>
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              isLoading={loading}
+              icon={UserPlus}
+              className="w-full sm:w-auto"
+            >
               Save Student Record
             </Button>
           </div>

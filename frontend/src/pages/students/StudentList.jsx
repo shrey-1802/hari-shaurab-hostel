@@ -9,6 +9,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Card } from '../../components/ui/Card';
 import { FLOORS, DEPARTMENTS, ROLES } from '../../utils/constants';
 import { formatDate } from '../../utils/helpers';
+import { formatAmbrishLabel, getStudyYearLabel, formatSemesterResultSummary } from '../../utils/academicHelpers';
 import { usePageTitle } from '../../utils/usePageTitle';
 import { Modal } from '../../components/ui/Modal';
 import {
@@ -48,10 +49,13 @@ export const StudentList = () => {
 
   const handleExportCSV = () => {
     if (!visibleStudents.length) return;
-    const headers = ['ID,Full Name,Floor,Room,DOB,Mobile,Parent Name,Parent Mobile,Department,College'];
-    const rows = visibleStudents.map(s =>
-      `"${s.id}","${s.full_name}",${s.floor_number},"${s.room_number}","${s.dob}","${s.student_mobile}","${s.parent_name}","${s.parent_mobile}","${s.department}","${s.college_name}"`
-    );
+    const headers = ['ID,Full Name,Floor,Room,DOB,Mobile,Son of Ambrish,Year of Study,Semester CGPA,Parent Name,Parent Mobile,Department,College'];
+    const rows = visibleStudents.map(s => {
+      const ambrishText = formatAmbrishLabel(s.is_son_of_ambrish);
+      const yearText = getStudyYearLabel(s.study_year) || '';
+      const resultText = formatSemesterResultSummary(s.study_year, s.semester_cgpas, s.semester_result);
+      return `"${s.id}","${s.full_name}",${s.floor_number},"${s.room_number}","${s.dob}","${s.student_mobile}","${ambrishText}","${yearText}","${resultText}","${s.parent_name}","${s.parent_mobile}","${s.department}","${s.college_name}"`;
+    });
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers, ...rows].join('\n');
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
@@ -224,6 +228,7 @@ export const StudentList = () => {
                   <th className="pb-3">Student</th>
                   <th className="pb-3">Floor & Room</th>
                   <th className="pb-3">Department</th>
+                  <th className="pb-3">Year / Ambrish</th>
                   <th className="pb-3">DOB</th>
                   <th className="pb-3">Mobile</th>
                   {isMainLeader && <th className="pb-3">Filled By</th>}
@@ -251,6 +256,16 @@ export const StudentList = () => {
                       </div>
                     </td>
                     <td className="py-3.5 text-xs text-gray-600 font-medium">{student.department}</td>
+                    <td className="py-3.5 text-xs">
+                      <div className="space-y-1">
+                        <div className="font-semibold text-gray-700">
+                          {getStudyYearLabel(student.study_year) || '—'}
+                        </div>
+                        <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                          Ambrish: {formatAmbrishLabel(student.is_son_of_ambrish)}
+                        </span>
+                      </div>
+                    </td>
                     <td className="py-3.5 text-xs text-gray-600">{formatDate(student.dob)}</td>
                     <td className="py-3.5 text-xs text-gray-600">{student.student_mobile}</td>
                     {isMainLeader && (

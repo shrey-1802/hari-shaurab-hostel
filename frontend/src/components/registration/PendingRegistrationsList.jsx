@@ -6,6 +6,12 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { formatDate } from '../../utils/helpers';
 import {
+  formatAmbrishLabel,
+  getStudyYearLabel,
+  formatSemesterResultSummary,
+  parseAmbrishBoolean,
+} from '../../utils/academicHelpers';
+import {
   UserCheck,
   UserX,
   Clock,
@@ -140,6 +146,17 @@ export const PendingRegistrationsList = ({ onStatusChange }) => {
                         <div className="text-xs text-gray-500 flex items-center gap-1 mt-0.5">
                           <Phone className="w-3 h-3 text-gray-400" /> {student.student_mobile}
                         </div>
+                        <div className="mt-1">
+                          <span
+                            className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                              parseAmbrishBoolean(student.is_son_of_ambrish) === true
+                                ? 'bg-amber-100 text-amber-900 border-amber-300'
+                                : 'bg-gray-100 text-gray-600 border-gray-200'
+                            }`}
+                          >
+                            Son of Ambrish: {formatAmbrishLabel(student.is_son_of_ambrish)}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </td>
@@ -158,9 +175,19 @@ export const PendingRegistrationsList = ({ onStatusChange }) => {
                   <td className="py-4 text-xs text-gray-600">
                     <div className="font-semibold text-gray-800">{student.department || 'N/A'}</div>
                     <div className="text-gray-500">{student.college_name || 'Hostel Student'}</div>
-                    {student.semester_result && (
+                    {student.study_year && (
+                      <div className="text-[11px] text-blue-700 font-bold mt-0.5">
+                        {getStudyYearLabel(student.study_year)}
+                      </div>
+                    )}
+                    {(student.semester_result || student.semester_cgpas) && (
                       <div className="text-[11px] text-amber-700 font-bold mt-0.5">
-                        Result: {student.semester_result}
+                        Result:{' '}
+                        {formatSemesterResultSummary(
+                          student.study_year,
+                          student.semester_cgpas,
+                          student.semester_result
+                        ) || student.semester_result}
                       </div>
                     )}
                   </td>

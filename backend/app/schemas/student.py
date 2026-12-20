@@ -1,5 +1,5 @@
 from pydantic import BaseModel, field_validator
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from uuid import UUID
 from datetime import datetime, date
 import re
@@ -10,10 +10,13 @@ class StudentBase(BaseModel):
     date_of_birth: date
     student_number: str
     student_mobile: str
+    is_son_of_ambrish: Optional[bool] = False
     parent_name: Optional[str] = None
     parent_mobile: Optional[str] = None
     college_name: Optional[str] = None
     department: Optional[str] = None
+    study_year: Optional[int] = None
+    semester_cgpas: Optional[Dict[str, Any]] = None
     semester_result: Optional[str] = None
     hobby: Optional[str] = None
     hostel_friends: Optional[str] = None
@@ -38,6 +41,13 @@ class StudentBase(BaseModel):
             raise ValueError("Date of birth must be in the past")
         return v
 
+    @field_validator("study_year")
+    @classmethod
+    def validate_study_year(cls, v):
+        if v is not None and (v < 1 or v > 5):
+            raise ValueError("Study year must be between 1 and 5")
+        return v
+
 
 class StudentCreate(StudentBase):
     pass
@@ -47,10 +57,13 @@ class StudentUpdate(BaseModel):
     full_name: Optional[str] = None
     date_of_birth: Optional[date] = None
     student_mobile: Optional[str] = None
+    is_son_of_ambrish: Optional[bool] = None
     parent_name: Optional[str] = None
     parent_mobile: Optional[str] = None
     college_name: Optional[str] = None
     department: Optional[str] = None
+    study_year: Optional[int] = None
+    semester_cgpas: Optional[Dict[str, Any]] = None
     semester_result: Optional[str] = None
     hobby: Optional[str] = None
     hostel_friends: Optional[str] = None

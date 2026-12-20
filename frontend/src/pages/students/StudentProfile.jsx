@@ -9,6 +9,14 @@ import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
 import { formatDate, calculateAge, isBirthdayToday, isBirthdayTomorrow } from '../../utils/helpers';
+import {
+  formatAmbrishLabel,
+  parseAmbrishBoolean,
+  getStudyYearLabel,
+  getSemestersForYear,
+  parseSemesterCgpas,
+  calculateYearAverageCgpa,
+} from '../../utils/academicHelpers';
 import { ArrowLeft, Edit3, Trash2, Cake, Phone, Building2, GraduationCap, BookOpen, Users, Calendar, UserCheck, ShieldCheck, Mail } from 'lucide-react';
 import { usePageTitle } from '../../utils/usePageTitle';
 import { getWhatsAppUrl } from '../../utils/helpers';
@@ -81,16 +89,16 @@ export const StudentProfile = () => {
   return (
     <div className="space-y-6">
       {/* Top Navigation Bar */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/students"
           className="inline-flex items-center gap-2 text-xs font-bold text-gray-500 hover:text-gold-600 transition-colors bg-white px-3.5 py-2 rounded-xl border border-gray-200 shadow-soft-sm"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 shrink-0" />
           Back to Directory
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link to={`/edit-student/${student.id}`}>
             <Button variant="secondary" size="sm" icon={Edit3}>
               Edit Details
@@ -134,6 +142,16 @@ export const StudentProfile = () => {
               <h2 className="text-2xl sm:text-3xl font-extrabold text-[#4A4A4A]">{student.full_name}</h2>
               <Badge variant="gold" size="md">Floor {student.floor_number}</Badge>
               <Badge variant="gray" size="md">Room {student.room_number}</Badge>
+              {parseAmbrishBoolean(student.is_son_of_ambrish) === true && (
+                <span className="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold border border-amber-300">
+                  Son of Ambrish
+                </span>
+              )}
+              {student.study_year && (
+                <span className="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-800 text-xs font-bold border border-blue-200">
+                  {getStudyYearLabel(student.study_year)}
+                </span>
+              )}
               <span className="px-2.5 py-1 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold border border-gray-200">
                 Slot {roomOccupancy.students.findIndex((s) => s.id === student.id) + 1} of 2
               </span>
@@ -228,7 +246,7 @@ export const StudentProfile = () => {
             <h3 className="text-base font-bold text-[#4A4A4A]">Personal & Contact Details</h3>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
               <span className="text-gray-400 font-semibold block mb-0.5">Full Name</span>
               <span className="text-[#4A4A4A] font-bold text-sm">{student.full_name}</span>
@@ -254,7 +272,21 @@ export const StudentProfile = () => {
                 {student.whatsapp_number || student.student_mobile}
               </a>
             </div>
-            <div className="col-span-2">
+            <div className="sm:col-span-2">
+              <span className="text-gray-400 font-semibold block mb-1">Son of Ambrish</span>
+              <span
+                className={`inline-flex items-center px-3 py-1 rounded-xl text-xs font-bold border ${
+                  parseAmbrishBoolean(student.is_son_of_ambrish) === true
+                    ? 'bg-amber-50 text-amber-900 border-amber-300'
+                    : parseAmbrishBoolean(student.is_son_of_ambrish) === false
+                    ? 'bg-gray-100 text-gray-700 border-gray-200'
+                    : 'bg-gray-50 text-gray-500 border-gray-200'
+                }`}
+              >
+                {formatAmbrishLabel(student.is_son_of_ambrish)}
+              </span>
+            </div>
+            <div className="sm:col-span-2">
               <span className="text-gray-400 font-semibold block mb-0.5">Hobbies & Interests</span>
               <span className="text-gray-700 font-medium bg-gold-50/60 p-2.5 rounded-xl border border-gold-200/60 block">
                 {student.hobby || 'No hobbies listed'}
@@ -294,8 +326,8 @@ export const StudentProfile = () => {
             <h3 className="text-base font-bold text-[#4A4A4A]">Academic Record</h3>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 text-xs">
-            <div className="col-span-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className="sm:col-span-2">
               <span className="text-gray-400 font-semibold block mb-0.5">College / Institute</span>
               <span className="text-[#4A4A4A] font-bold text-sm">{student.college_name}</span>
             </div>
@@ -304,9 +336,48 @@ export const StudentProfile = () => {
               <span className="text-[#4A4A4A] font-bold text-sm">{student.department}</span>
             </div>
             <div>
-              <span className="text-gray-400 font-semibold block mb-0.5">Semester Score / CGPA</span>
-              <span className="text-gold-700 font-extrabold text-sm">{student.semester_result || 'N/A'}</span>
+              <span className="text-gray-400 font-semibold block mb-0.5">Year of Studying</span>
+              <span className="text-[#4A4A4A] font-bold text-sm">
+                {getStudyYearLabel(student.study_year) || 'Not Specified'}
+              </span>
             </div>
+
+            {student.study_year && getSemestersForYear(student.study_year).length > 0 ? (
+              <div className="sm:col-span-2 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-gray-400 font-semibold">Semester CGPAs</span>
+                  {calculateYearAverageCgpa(student.study_year, student.semester_cgpas) && (
+                    <span className="text-[11px] font-extrabold text-gold-700 bg-gold-50 border border-gold-200 px-2.5 py-0.5 rounded-full">
+                      Year Avg: {calculateYearAverageCgpa(student.study_year, student.semester_cgpas)} CGPA
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  {getSemestersForYear(student.study_year).map((sem) => {
+                    const cgpas = parseSemesterCgpas(student.semester_cgpas);
+                    const val = cgpas[sem.key];
+                    return (
+                      <div
+                        key={sem.key}
+                        className="p-3 rounded-xl bg-gold-50/70 border border-gold-200 flex flex-col gap-0.5"
+                      >
+                        <span className="text-[11px] font-semibold text-gray-500">{sem.label}</span>
+                        <span className="text-base font-extrabold text-gold-700">
+                          {val !== undefined && val !== null && String(val).trim() !== ''
+                            ? `${val} CGPA`
+                            : 'Pending'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="sm:col-span-2">
+                <span className="text-gray-400 font-semibold block mb-0.5">Semester Score / CGPA</span>
+                <span className="text-gold-700 font-extrabold text-sm">{student.semester_result || 'N/A'}</span>
+              </div>
+            )}
           </div>
         </Card>
 

@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone, date
 from sqlalchemy import (
     Column, String, Integer, DateTime, Date,
-    ForeignKey, Text, ARRAY
+    ForeignKey, Text, ARRAY, Boolean, JSON
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
@@ -19,6 +19,7 @@ class Student(Base):
     date_of_birth = Column(Date, nullable=False)
     student_number = Column(String(100), unique=True, nullable=False, index=True)
     student_mobile = Column(String(20), nullable=False)
+    is_son_of_ambrish = Column(Boolean, nullable=True, default=False)
 
     # Parent Info
     parent_name = Column(String(255), nullable=True)
@@ -27,6 +28,8 @@ class Student(Base):
     # Academic Info
     college_name = Column(String(255), nullable=True)
     department = Column(String(255), nullable=True)
+    study_year = Column(Integer, nullable=True)
+    semester_cgpas = Column(JSON, nullable=True)
     semester_result = Column(String(100), nullable=True)
 
     # Social Info

@@ -13,6 +13,7 @@ import {
   calculateAge,
 } from '../../utils/helpers';
 import { Cake, Users, Phone, Sparkles, Heart, Trash2 } from 'lucide-react';
+import { parseAmbrishBoolean, getStudyYearLabel } from '../../utils/academicHelpers';
 
 export const StudentCard = ({ student, onDelete, isMainLeader = false }) => {
   const [showFriendsModal, setShowFriendsModal] = useState(false);
@@ -101,13 +102,23 @@ export const StudentCard = ({ student, onDelete, isMainLeader = false }) => {
           </h4>
 
           {/* Floor & Room Badges */}
-          <div className="flex items-center justify-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
             <Badge variant="gold" size="sm">
               Floor {student.floor_number}
             </Badge>
             <Badge variant="gray" size="sm">
               Room {student.room_number}
             </Badge>
+            {student.study_year && (
+              <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold">
+                {getStudyYearLabel(student.study_year)}
+              </span>
+            )}
+            {parseAmbrishBoolean(student.is_son_of_ambrish) === true && (
+              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold">
+                Son of Ambrish
+              </span>
+            )}
           </div>
 
           <p className="text-xs text-gray-500 truncate" title={student.department}>

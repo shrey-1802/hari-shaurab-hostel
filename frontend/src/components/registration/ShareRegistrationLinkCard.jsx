@@ -99,12 +99,12 @@ export const ShareRegistrationLinkCard = () => {
         </div>
       </div>
 
-      <div className="mt-4 pt-3 border-t border-gold-100 flex items-center justify-between text-[11px] text-gray-500">
-        <span className="flex items-center gap-1 text-emerald-700 font-semibold">
-          <Shield className="w-3.5 h-3.5 text-emerald-600" />
+      <div className="mt-4 pt-3 border-t border-gold-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500">
+        <span className="flex items-center gap-1 text-emerald-700 font-semibold break-all">
+          <Shield className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
           Permanent Leader Link • Secure Token: <code className="font-mono font-bold text-gray-700">{linkData?.registration_token || 'wl-a'}</code>
         </span>
-        <span className="hidden sm:inline text-gray-400">Capacity: Max 2 Students / Room</span>
+        <span className="text-gray-400">Capacity: Max 2 Students / Room</span>
       </div>
     </Card>
   );

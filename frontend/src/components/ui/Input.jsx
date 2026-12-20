@@ -28,9 +28,9 @@ export const Input = forwardRef(({
           ref={ref}
           id={inputId}
           type={type}
-          className={`w-full h-[52px] ${Icon ? 'pl-11' : 'pl-4'} pr-4 bg-white border ${
+          className={`w-full h-12 sm:h-[52px] ${Icon ? 'pl-11' : 'pl-3.5 sm:pl-4'} pr-3.5 sm:pr-4 bg-white border ${
             error ? 'border-red-400 focus:border-red-500 focus:ring-red-200' : 'border-[#DADADA] focus:border-gold-500 focus:ring-gold-200'
-          } rounded-[14px] text-sm text-[#4A4A4A] placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-opacity-40 transition-all duration-200 shadow-sm ${className}`}
+          } rounded-[14px] text-base sm:text-sm text-[#4A4A4A] placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-opacity-40 transition-all duration-200 shadow-sm ${className}`}
           {...props}
         />
       </div>

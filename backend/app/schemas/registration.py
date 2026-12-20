@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, field_validator
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from uuid import UUID
 from datetime import datetime, date
 import re
@@ -28,10 +28,13 @@ class StudentSelfRegistrationCreate(BaseModel):
     date_of_birth: date
     student_number: str = Field(..., min_length=2, max_length=100)
     student_mobile: str = Field(..., min_length=10, max_length=20)
+    is_son_of_ambrish: Optional[bool] = False
     parent_name: Optional[str] = None
     parent_mobile: Optional[str] = None
     college_name: Optional[str] = None
     department: Optional[str] = None
+    study_year: Optional[int] = None
+    semester_cgpas: Optional[Dict[str, Any]] = None
     semester_result: Optional[str] = None
     hobby: Optional[str] = None
     hostel_friends: Optional[str] = None
@@ -56,6 +59,13 @@ class StudentSelfRegistrationCreate(BaseModel):
             raise ValueError("Date of birth must be in the past")
         return v
 
+    @field_validator("study_year")
+    @classmethod
+    def validate_study_year(cls, v):
+        if v is not None and (v < 1 or v > 5):
+            raise ValueError("Study year must be between 1 and 5")
+        return v
+
 
 class RegistrationResponse(BaseModel):
     id: UUID
@@ -63,10 +73,13 @@ class RegistrationResponse(BaseModel):
     date_of_birth: date
     student_number: str
     student_mobile: str
+    is_son_of_ambrish: Optional[bool] = False
     parent_name: Optional[str] = None
     parent_mobile: Optional[str] = None
     college_name: Optional[str] = None
     department: Optional[str] = None
+    study_year: Optional[int] = None
+    semester_cgpas: Optional[Dict[str, Any]] = None
     semester_result: Optional[str] = None
     hobby: Optional[str] = None
     hostel_friends: Optional[str] = None

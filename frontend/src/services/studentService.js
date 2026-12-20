@@ -1,5 +1,6 @@
 import { apiClient } from './api';
 import { cloudSyncService } from './cloudSyncService';
+import { parseSemesterCgpas, parseAmbrishBoolean } from '../utils/academicHelpers';
 
 const LOCAL_STORAGE_KEY = 'hs_students_data';
 
@@ -45,6 +46,19 @@ const normalizeStudent = (s) => {
     creator_name: s.creator_name || 'Wing Leader',
     college_name: extra.college_name || s.college_name || 'Hari-Saurabh Institute of Technology',
     department: extra.department || s.department || 'General',
+    is_son_of_ambrish: parseAmbrishBoolean(
+      s.is_son_of_ambrish !== undefined ? s.is_son_of_ambrish : extra.is_son_of_ambrish
+    ),
+    study_year:
+      s.study_year !== undefined && s.study_year !== null && s.study_year !== ''
+        ? Number(s.study_year)
+        : extra.study_year !== undefined && extra.study_year !== null && extra.study_year !== ''
+        ? Number(extra.study_year)
+        : null,
+    semester_cgpas: {
+      ...parseSemesterCgpas(extra.semester_cgpas),
+      ...parseSemesterCgpas(s.semester_cgpas),
+    },
     parent_name: extra.parent_name || s.parent_name || '',
     parent_mobile: extra.parent_mobile || s.parent_mobile || '',
     semester_result: extra.semester_result || s.semester_result || '',
