@@ -431,7 +431,7 @@ export const AddStudent = () => {
                 name="college_name"
                 value={formData.college_name}
                 onChange={handleChange}
-                placeholder="e.g. Hari-Saurabh Institute of Technology"
+                placeholder="Enter college / university name"
                 required
               />
 

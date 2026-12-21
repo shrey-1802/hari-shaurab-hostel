@@ -189,8 +189,8 @@ export const cloudSyncService = {
     const cleanPhoto = sanitizePhotoUrl(rawPhoto);
 
     const extraDetails = {
-      college_name: student.college_name || 'Hari-Saurabh Institute of Technology',
-      department: student.department || 'General',
+      college_name: student.college_name || '',
+      department: student.department || '',
       is_son_of_ambrish: typeof student.is_son_of_ambrish === 'boolean' ? student.is_son_of_ambrish : false,
       study_year: student.study_year ? Number(student.study_year) : null,
       semester_cgpas: student.semester_cgpas || {},
@@ -219,8 +219,8 @@ export const cloudSyncService = {
       creator_name: student.creator_name || 'Wing Leader',
       parent_name: student.parent_name || '',
       parent_mobile: student.parent_mobile || '',
-      college_name: student.college_name || 'Hari-Saurabh Institute of Technology',
-      department: student.department || 'General',
+      college_name: student.college_name || '',
+      department: student.department || '',
       study_year: student.study_year ? Number(student.study_year) : null,
       semester_cgpas: student.semester_cgpas || {},
       semester_result: student.semester_result || '',
@@ -415,8 +415,8 @@ export const cloudSyncService = {
 
     for (const student of pendingLocal) {
       const extraDetails = {
-        college_name: student.college_name || 'Hari-Saurabh Institute of Technology',
-        department: student.department || 'General',
+        college_name: student.college_name || '',
+        department: student.department || '',
         is_son_of_ambrish: typeof student.is_son_of_ambrish === 'boolean' ? student.is_son_of_ambrish : false,
         study_year: student.study_year ? Number(student.study_year) : null,
         semester_cgpas: student.semester_cgpas || {},
@@ -443,8 +443,8 @@ export const cloudSyncService = {
         creator_name: student.creator_name || 'Wing Leader',
         parent_name: student.parent_name || '',
         parent_mobile: student.parent_mobile || '',
-        college_name: student.college_name || 'Hari-Saurabh Institute of Technology',
-        department: student.department || 'General',
+        college_name: student.college_name || '',
+        department: student.department || '',
         study_year: student.study_year ? Number(student.study_year) : null,
         semester_cgpas: student.semester_cgpas || {},
         semester_result: student.semester_result || '',

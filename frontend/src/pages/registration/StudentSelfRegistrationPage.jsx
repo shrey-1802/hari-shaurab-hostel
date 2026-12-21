@@ -45,7 +45,7 @@ export const StudentSelfRegistrationPage = () => {
     is_son_of_ambrish: null,
     parent_name: '',
     parent_mobile: '',
-    college_name: 'Hari-Saurabh Institute of Technology',
+    college_name: '',
     department: '',
     study_year: '',
     semester_cgpas: {},
@@ -610,6 +610,7 @@ export const StudentSelfRegistrationPage = () => {
                   name="college_name"
                   value={formData.college_name}
                   onChange={handleChange}
+                  placeholder="Enter college / institute name"
                   className="w-full h-12 sm:h-[52px] px-3.5 sm:px-4 rounded-xl bg-slate-950 border border-slate-800 text-white text-base sm:text-sm focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/20"
                 />
               </div>

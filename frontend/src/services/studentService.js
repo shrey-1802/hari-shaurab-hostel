@@ -45,8 +45,8 @@ const normalizeStudent = (s) => {
     profile_image_url: s.profile_image_url || s.profile_picture_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
     profile_picture_url: s.profile_picture_url || s.profile_image_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
     creator_name: s.creator_name || 'Wing Leader',
-    college_name: extra.college_name || s.college_name || 'Hari-Saurabh Institute of Technology',
-    department: extra.department || s.department || 'General',
+    college_name: extra.college_name || s.college_name || '',
+    department: extra.department || s.department || '',
     is_son_of_ambrish: parseAmbrishBoolean(
       s.is_son_of_ambrish !== undefined ? s.is_son_of_ambrish : extra.is_son_of_ambrish
     ),

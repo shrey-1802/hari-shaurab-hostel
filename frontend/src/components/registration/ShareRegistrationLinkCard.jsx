@@ -4,13 +4,12 @@ import { useAuth } from '../../context/AuthContext';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
-import { Copy, Check, ExternalLink, Sparkles, Shield, Layers } from 'lucide-react';
+import { Copy, Check, ExternalLink, Sparkles, Shield } from 'lucide-react';
 import { formatRoomRangeLabel } from '../../utils/roomConfig';
 
 export const ShareRegistrationLinkCard = () => {
   const { user, isMainLeader } = useAuth();
   const [linkData, setLinkData] = useState(null);
-  const [allLinks, setAllLinks] = useState([]);
   const [copiedToken, setCopiedToken] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -23,12 +22,6 @@ export const ShareRegistrationLinkCard = () => {
     try {
       const link = await registrationService.getMyLink(user);
       setLinkData(link);
-      if (isMainLeader) {
-        const list = await registrationService.getAllLinks();
-        setAllLinks(list.filter((l) => !l.is_all_access));
-      } else {
-        setAllLinks([]);
-      }
     } catch (err) {
       console.warn('Failed to load registration link:', err);
     } finally {
@@ -125,60 +118,6 @@ export const ShareRegistrationLinkCard = () => {
           </a>
         </div>
       </div>
-
-      {/* Main Leader: Quick Access to All 4 Wing Leader Links */}
-      {isMainLeader && allLinks.length > 0 && (
-        <div className="pt-2 space-y-2.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-gray-500">
-            <Layers className="w-3.5 h-3.5 text-gold-600" />
-            <span>Or Share a Specific Wing Leader Link</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {allLinks.map((wl) => {
-              const wlCopied = copiedToken === wl.registration_token;
-              return (
-                <div
-                  key={wl.registration_token}
-                  className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-gray-200/90 hover:border-gold-300 transition-colors min-w-0"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-extrabold text-[#4A4A4A] truncate">
-                      {wl.wing_leader_name}
-                    </div>
-                    <div className="text-[11px] text-gray-500 font-medium">
-                      Floor {wl.assigned_floor} • Rooms {formatRoomRangeLabel(wl.assigned_floor, wl.room_start, wl.room_end)}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => copyToClipboard(wl.shareable_url, wl.registration_token)}
-                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors ${
-                        wlCopied
-                          ? 'bg-green-600 text-white'
-                          : 'bg-gold-50 text-gold-700 hover:bg-gold-100 border border-gold-200'
-                      }`}
-                    >
-                      {wlCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                      <span>{wlCopied ? 'Copied' : 'Copy'}</span>
-                    </button>
-                    <a
-                      href={wl.shareable_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="p-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gold-100 hover:text-gold-700 transition-colors"
-                      title={`Open ${wl.wing_leader_name} Link`}
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* Footer */}
       <div className="pt-3 border-t border-gold-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500">
