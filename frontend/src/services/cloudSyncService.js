@@ -17,10 +17,10 @@ const getHeaders = () => ({
   'Prefer': 'return=representation',
 });
 
-// Helper to ensure photo URL is lightweight for Supabase REST JSON payload
+// Helper to ensure photo URL is valid without silently discarding real uploaded student photos
 const sanitizePhotoUrl = (url) => {
   if (!url) return 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80';
-  if (typeof url === 'string' && url.startsWith('data:image/') && url.length > 50000) {
+  if (typeof url === 'string' && url.startsWith('data:image/') && url.length > 500000) {
     return 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80';
   }
   return url;

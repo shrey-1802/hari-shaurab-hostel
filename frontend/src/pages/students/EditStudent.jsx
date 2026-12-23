@@ -13,6 +13,7 @@ import {
   FoodPreferenceField,
 } from '../../components/students/StudentExtraFormFields';
 import { FLOORS } from '../../utils/constants';
+import { compressImageFile } from '../../utils/helpers';
 import { getRoomsForScope, formatRoomRangeLabel } from '../../utils/roomConfig';
 import {
   parseSemesterCgpas,
@@ -138,14 +139,15 @@ export const EditStudent = () => {
     }));
   };
 
-  const handleImageChange = (e) => {
+  const handleImageChange = async (e) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setFormData((prev) => ({ ...prev, profile_image_url: reader.result }));
-      };
-      reader.readAsDataURL(file);
+      try {
+        const compressed = await compressImageFile(file);
+        setFormData((prev) => ({ ...prev, profile_image_url: compressed }));
+      } catch {
+        // Ignore unreadable image
+      }
     }
   };
 

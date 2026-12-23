@@ -2,13 +2,13 @@ import React, { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { LandingPage } from '../pages/LandingPage';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
+import { DashboardPage } from '../pages/dashboard/DashboardPage';
 import { ProtectedRoute } from './ProtectedRoute';
 import { RoleRoute } from './RoleRoute';
 
 // Lazy-load secondary routes so mobile devices download only the active page.
 const Login = lazy(() => import('../pages/auth/Login').then((m) => ({ default: m.Login })));
 const ForgotPassword = lazy(() => import('../pages/auth/ForgotPassword').then((m) => ({ default: m.ForgotPassword })));
-const DashboardPage = lazy(() => import('../pages/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const StudentList = lazy(() => import('../pages/students/StudentList').then((m) => ({ default: m.StudentList })));
 const StudentProfile = lazy(() => import('../pages/students/StudentProfile').then((m) => ({ default: m.StudentProfile })));
 const AddStudent = lazy(() => import('../pages/students/AddStudent').then((m) => ({ default: m.AddStudent })));

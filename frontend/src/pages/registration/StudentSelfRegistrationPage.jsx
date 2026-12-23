@@ -17,6 +17,7 @@ import {
   getStudyYearLabel,
 } from '../../utils/academicHelpers';
 import { formatRoomRangeLabel } from '../../utils/roomConfig';
+import { compressImageFile } from '../../utils/helpers';
 import {
   Building2,
   User,
@@ -152,15 +153,16 @@ export const StudentSelfRegistrationPage = () => {
     }));
   };
 
-  const handleImageChange = (e) => {
+  const handleImageChange = async (e) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPreviewImage(reader.result);
-        setFormData((prev) => ({ ...prev, profile_picture_url: reader.result }));
-      };
-      reader.readAsDataURL(file);
+      try {
+        const compressed = await compressImageFile(file);
+        setPreviewImage(compressed);
+        setFormData((prev) => ({ ...prev, profile_picture_url: compressed }));
+      } catch {
+        // Ignore unreadable image
+      }
     }
   };
 

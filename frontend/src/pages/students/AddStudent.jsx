@@ -21,6 +21,7 @@ import {
   composeFullName,
 } from '../../utils/academicHelpers';
 import { usePageTitle } from '../../utils/usePageTitle';
+import { compressImageFile } from '../../utils/helpers';
 import {
   ArrowLeft,
   UserPlus,
@@ -129,14 +130,15 @@ export const AddStudent = () => {
     }));
   };
 
-  const handleImageChange = (e) => {
+  const handleImageChange = async (e) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setFormData((prev) => ({ ...prev, profile_image_url: reader.result }));
-      };
-      reader.readAsDataURL(file);
+      try {
+        const compressed = await compressImageFile(file);
+        setFormData((prev) => ({ ...prev, profile_image_url: compressed }));
+      } catch {
+        // Ignore unreadable image
+      }
     }
   };
 
