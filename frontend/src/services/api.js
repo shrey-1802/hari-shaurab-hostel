@@ -43,11 +43,9 @@ export const apiClient = async (endpoint, options = {}) => {
     });
 
     if (response.status === 401) {
+      // Clear stale backend JWT without forcing a full-page reload (`window.location.href`),
+      // which caused blank-screen flashes and /login <-> /dashboard loops when using Supabase Auth.
       removeToken();
-      // Never redirect unauthenticated visitors away from public pages (e.g. /register/:token)
-      if (!skipAuthRedirect && !isPublicRoute()) {
-        window.location.href = '/login';
-      }
     }
 
     const data = await response.json().catch(() => null);
