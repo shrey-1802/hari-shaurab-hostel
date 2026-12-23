@@ -4,12 +4,16 @@ import { registrationService } from '../../services/registrationService';
 import {
   SonOfAmbrishField,
   YearAndCgpaFields,
+  DoesPujaField,
+  FoodPreferenceField,
 } from '../../components/students/StudentExtraFormFields';
 import {
   cleanSemesterCgpasForYear,
   validateSemesterCgpas,
   formatSemesterResultSummary,
   formatAmbrishLabel,
+  formatPujaLabel,
+  composeFullName,
   getStudyYearLabel,
 } from '../../utils/academicHelpers';
 import { formatRoomRangeLabel } from '../../utils/roomConfig';
@@ -35,14 +39,21 @@ export const StudentSelfRegistrationPage = () => {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [ambrishError, setAmbrishError] = useState('');
+  const [pujaError, setPujaError] = useState('');
 
   // Form Fields
   const [formData, setFormData] = useState({
     full_name: '',
+    first_name: '',
+    middle_name: '',
+    last_name: '',
     date_of_birth: '',
     student_number: '',
     student_mobile: '',
     is_son_of_ambrish: null,
+    does_puja: null,
+    liked_food: '',
+    disliked_food: '',
     parent_name: '',
     parent_mobile: '',
     college_name: '',
@@ -181,9 +192,25 @@ export const StudentSelfRegistrationPage = () => {
       return;
     }
 
+    const composedName = composeFullName(
+      formData.first_name,
+      formData.middle_name,
+      formData.last_name
+    );
+    if (!formData.first_name.trim() || !formData.last_name.trim()) {
+      alert('Please enter your First Name and Last Name.');
+      return;
+    }
+
     if (typeof formData.is_son_of_ambrish !== 'boolean') {
       setAmbrishError('Please select whether you are a Son of Ambrish.');
       alert('Please select Yes or No for "Son of Ambrish?".');
+      return;
+    }
+
+    if (typeof formData.does_puja !== 'boolean') {
+      setPujaError('Please select whether you perform Puja.');
+      alert('Please select Yes or No for "Do you perform Puja?".');
       return;
     }
 
@@ -209,11 +236,16 @@ export const StudentSelfRegistrationPage = () => {
 
       await registrationService.submitSelfRegistration(token, {
         ...formData,
+        full_name: composedName,
+        first_name: formData.first_name.trim(),
+        middle_name: formData.middle_name.trim(),
+        last_name: formData.last_name.trim(),
         floor_number: activeFloor,
         study_year: Number(formData.study_year),
         semester_cgpas: cleanedCgpas,
         semester_result: summaryResult,
       });
+      setFormData((prev) => ({ ...prev, full_name: composedName }));
       setSubmitted(true);
     } catch (err) {
       alert(err.message || 'Failed to submit registration form.');
@@ -288,6 +320,10 @@ export const StudentSelfRegistrationPage = () => {
             <div className="flex items-center justify-between gap-2 text-xs border-b border-slate-700/60 pb-2">
               <span className="text-slate-400">Son of Ambrish</span>
               <span className="font-bold text-amber-300">{formatAmbrishLabel(formData.is_son_of_ambrish)}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-xs border-b border-slate-700/60 pb-2">
+              <span className="text-slate-400">Performs Puja</span>
+              <span className="font-bold text-amber-300">{formatPujaLabel(formData.does_puja)}</span>
             </div>
             {formData.study_year && (
               <div className="flex items-center justify-between gap-2 text-xs border-b border-slate-700/60 pb-2">
@@ -491,21 +527,50 @@ export const StudentSelfRegistrationPage = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-300 block">Full Name *</label>
+                <label className="text-xs font-bold text-slate-300 block">First Name *</label>
                 <input
                   type="text"
-                  name="full_name"
-                  value={formData.full_name}
+                  name="first_name"
+                  value={formData.first_name}
                   onChange={handleChange}
-                  placeholder="e.g. Rahul Patel"
-                  autoComplete="name"
+                  placeholder="Enter first name"
+                  autoComplete="given-name"
                   required
                   className="w-full h-12 sm:h-[52px] px-3.5 sm:px-4 rounded-xl bg-slate-950 border border-slate-800 text-white text-base sm:text-sm focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/20"
                 />
               </div>
 
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-300 block">Middle Name</label>
+                <input
+                  type="text"
+                  name="middle_name"
+                  value={formData.middle_name}
+                  onChange={handleChange}
+                  placeholder="Enter middle name"
+                  autoComplete="additional-name"
+                  className="w-full h-12 sm:h-[52px] px-3.5 sm:px-4 rounded-xl bg-slate-950 border border-slate-800 text-white text-base sm:text-sm focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/20"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-300 block">Last Name *</label>
+                <input
+                  type="text"
+                  name="last_name"
+                  value={formData.last_name}
+                  onChange={handleChange}
+                  placeholder="Enter last name"
+                  autoComplete="family-name"
+                  required
+                  className="w-full h-12 sm:h-[52px] px-3.5 sm:px-4 rounded-xl bg-slate-950 border border-slate-800 text-white text-base sm:text-sm focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/20"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-slate-300 block">Date of Birth * (DD/MM/YYYY)</label>
                 <input
@@ -526,13 +591,13 @@ export const StudentSelfRegistrationPage = () => {
                   name="student_number"
                   value={formData.student_number}
                   onChange={handleChange}
-                  placeholder="e.g. 21012011045"
+                  placeholder="Enter enrollment / roll number"
                   required
                   className="w-full h-12 sm:h-[52px] px-3.5 sm:px-4 rounded-xl bg-slate-950 border border-slate-800 text-white text-base sm:text-sm focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/20"
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="md:col-span-2 space-y-1.5">
                 <label className="text-xs font-bold text-slate-300 block">WhatsApp Number * (Compulsory)</label>
                 <input
                   type="tel"
@@ -541,20 +606,34 @@ export const StudentSelfRegistrationPage = () => {
                   name="student_mobile"
                   value={formData.student_mobile}
                   onChange={handleChange}
-                  placeholder="e.g. +91 9876543210"
+                  placeholder="Enter WhatsApp number"
                   required
                   className="w-full h-12 sm:h-[52px] px-3.5 sm:px-4 rounded-xl bg-slate-950 border border-slate-800 text-white text-base sm:text-sm focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/20"
                 />
               </div>
 
               {/* Son of Ambrish? */}
-              <div className="md:col-span-2 pt-1">
+              <div className="pt-1">
                 <SonOfAmbrishField
                   value={formData.is_son_of_ambrish}
                   onChange={handleAmbrishChange}
                   required
                   theme="dark"
                   error={ambrishError}
+                />
+              </div>
+
+              {/* Do you perform Puja? */}
+              <div className="pt-1">
+                <DoesPujaField
+                  value={formData.does_puja}
+                  onChange={(val) => {
+                    setPujaError('');
+                    setFormData((prev) => ({ ...prev, does_puja: val }));
+                  }}
+                  required
+                  theme="dark"
+                  error={pujaError}
                 />
               </div>
             </div>
@@ -642,11 +721,30 @@ export const StudentSelfRegistrationPage = () => {
             </div>
           </section>
 
-          {/* Section 5: Social Info & Hobbies */}
+          {/* Section 5: Social Info, Food & Hobbies */}
           <section className="space-y-4">
             <div className="flex items-center gap-2 text-amber-400 font-extrabold text-xs sm:text-sm uppercase tracking-wider border-b border-slate-800 pb-2">
               <Heart className="w-4 h-4 shrink-0" />
-              <span>Step 5: Social Profile & Hobbies</span>
+              <span>Step 5: Food Preferences, Hobbies &amp; Friends</span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <FoodPreferenceField
+                label="Food You Like"
+                value={formData.liked_food}
+                onChange={(val) => setFormData((prev) => ({ ...prev, liked_food: val }))}
+                placeholder="Type food you like and tap Add"
+                variant="like"
+                theme="dark"
+              />
+              <FoodPreferenceField
+                label="Food You Don't Like"
+                value={formData.disliked_food}
+                onChange={(val) => setFormData((prev) => ({ ...prev, disliked_food: val }))}
+                placeholder="Type food you dislike and tap Add"
+                variant="dislike"
+                theme="dark"
+              />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

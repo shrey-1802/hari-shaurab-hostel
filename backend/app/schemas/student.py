@@ -7,10 +7,16 @@ import re
 
 class StudentBase(BaseModel):
     full_name: str
+    first_name: Optional[str] = None
+    middle_name: Optional[str] = None
+    last_name: Optional[str] = None
     date_of_birth: date
     student_number: str
     student_mobile: str
     is_son_of_ambrish: Optional[bool] = False
+    does_puja: Optional[bool] = None
+    liked_food: Optional[str] = None
+    disliked_food: Optional[str] = None
     parent_name: Optional[str] = None
     parent_mobile: Optional[str] = None
     college_name: Optional[str] = None
@@ -55,9 +61,15 @@ class StudentCreate(StudentBase):
 
 class StudentUpdate(BaseModel):
     full_name: Optional[str] = None
+    first_name: Optional[str] = None
+    middle_name: Optional[str] = None
+    last_name: Optional[str] = None
     date_of_birth: Optional[date] = None
     student_mobile: Optional[str] = None
     is_son_of_ambrish: Optional[bool] = None
+    does_puja: Optional[bool] = None
+    liked_food: Optional[str] = None
+    disliked_food: Optional[str] = None
     parent_name: Optional[str] = None
     parent_mobile: Optional[str] = None
     college_name: Optional[str] = None

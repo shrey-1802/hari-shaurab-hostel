@@ -15,15 +15,10 @@ export const AuthProvider = ({ children }) => {
     if (user) {
       localStorage.setItem('hs_current_user', JSON.stringify(user));
 
-      // Auto-ask browser notification permission on login for new devices & save permanently
-      if (typeof window !== 'undefined' && 'Notification' in window) {
-        if (Notification.permission === 'default') {
-          setTimeout(() => {
-            pushNotificationService.requestPermission(user.email || user.username);
-          }, 1200);
-        } else if (Notification.permission === 'granted') {
-          pushNotificationService.subscribeUser(user.email || user.username);
-        }
+      // Keep existing granted push subscriptions synced without triggering unsolicited prompts
+      // (browsers require a user click; see BirthdayNotificationPermissionBanner)
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+        pushNotificationService.subscribeUser(user.email || user.username);
       }
     } else {
       localStorage.removeItem('hs_current_user');

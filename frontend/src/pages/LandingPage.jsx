@@ -11,21 +11,14 @@ import {
   ShieldCheck,
   Eye,
   EyeOff,
-  User,
-  Building2,
-  CheckCircle2,
 } from 'lucide-react';
 
 export const LandingPage = () => {
-  const { login, register } = useAuth();
+  const { login } = useAuth();
   const navigate = useNavigate();
 
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState('MAIN_LEADER');
-  const [assignedFloor, setAssignedFloor] = useState(4);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -41,25 +34,10 @@ export const LandingPage = () => {
 
     setLoading(true);
     try {
-      if (mode === 'login') {
-        await login(email, password);
-      } else {
-        if (!fullName) {
-          setError('Please enter your full name.');
-          setLoading(false);
-          return;
-        }
-        await register({
-          full_name: fullName,
-          email,
-          password,
-          role,
-          assigned_floor: role === 'WING_LEADER' ? Number(assignedFloor) : null,
-        });
-      }
+      await login(email, password);
       navigate('/dashboard');
     } catch (err) {
-      setError(err?.message || 'Authentication error. Please check your email and password.');
+      setError(err?.message || 'Invalid email or password.');
     } finally {
       setLoading(false);
     }
@@ -87,13 +65,12 @@ export const LandingPage = () => {
 
         <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/80 backdrop-blur-md border border-gold-200/80 shadow-soft-sm text-[11px] font-bold text-gold-800">
           <ShieldCheck className="w-3.5 h-3.5 text-gold-600" />
-          <span>RLS Protected & Encrypted</span>
+          <span>Protected &amp; Audited Portal</span>
         </div>
       </motion.header>
 
-      {/* Central Focused Area: Animated Logo & Sign-In/Register Form */}
+      {/* Central Focused Area: Animated Logo & Sign-In Form */}
       <main className="w-full max-w-[450px] flex flex-col items-center justify-center my-auto py-4 z-10">
-        {/* Animated Brand Logo */}
         <motion.div
           initial={{ opacity: 0, scale: 0.9, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -103,7 +80,6 @@ export const LandingPage = () => {
           <AnimatedLogo size="hero" showText={false} animated={true} />
         </motion.div>
 
-        {/* Executive Glassmorphism Card */}
         <motion.div
           initial={{ opacity: 0, y: 25 }}
           animate={{ opacity: 1, y: 0 }}
@@ -112,46 +88,10 @@ export const LandingPage = () => {
         >
           <div className="absolute top-0 right-0 w-32 h-32 bg-gold-200/30 rounded-full blur-2xl pointer-events-none" />
 
-          {/* Mode Tabs: Sign In / Create Password */}
-          <div className="flex p-1 bg-gray-100/90 rounded-2xl mb-6">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setError('');
-              }}
-              className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all ${
-                mode === 'login'
-                  ? 'bg-white text-[#4A4A4A] shadow-sm'
-                  : 'text-gray-500 hover:text-[#4A4A4A]'
-              }`}
-            >
-              Leader Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('register');
-                setError('');
-              }}
-              className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all ${
-                mode === 'register'
-                  ? 'bg-white text-[#4A4A4A] shadow-sm'
-                  : 'text-gray-500 hover:text-[#4A4A4A]'
-              }`}
-            >
-              Set New Password
-            </button>
-          </div>
-
           <div className="text-center mb-6">
-            <h2 className="text-xl font-bold text-[#4A4A4A]">
-              {mode === 'login' ? 'Hostel Portal Sign In' : 'Create Leader Account'}
-            </h2>
+            <h2 className="text-xl font-bold text-[#4A4A4A]">Hostel Leader Sign In</h2>
             <p className="text-xs text-gray-500 mt-1">
-              {mode === 'login'
-                ? 'Enter your leader email & password to access dashboard'
-                : 'Configure credentials for your leader account'}
+              Sign in with your authorized leader account to access the portal
             </p>
           </div>
 
@@ -159,6 +99,7 @@ export const LandingPage = () => {
             <motion.div
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
+              role="alert"
               className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-600 text-center"
             >
               {error}
@@ -166,67 +107,9 @@ export const LandingPage = () => {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === 'register' && (
-              <>
-                <div>
-                  <label className="block text-xs font-semibold text-[#4A4A4A] uppercase tracking-wider mb-1.5">
-                    Full Name *
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400">
-                      <User className="h-5 w-5" />
-                    </div>
-                    <input
-                      type="text"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="e.g. PriyankBhai"
-                      required
-                      className="w-full h-[50px] pl-11 pr-4 bg-white border border-[#DADADA] focus:border-gold-500 focus:ring-4 focus:ring-gold-100 rounded-[14px] text-sm text-[#4A4A4A] placeholder-gray-400"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#4A4A4A] uppercase tracking-wider mb-1.5">
-                      Role
-                    </label>
-                    <select
-                      value={role}
-                      onChange={(e) => setRole(e.target.value)}
-                      className="w-full h-[50px] px-3 bg-white border border-[#DADADA] focus:border-gold-500 rounded-[14px] text-xs font-bold text-[#4A4A4A] focus:outline-none shadow-sm"
-                    >
-                      <option value="MAIN_LEADER">Main Leader</option>
-                      <option value="WING_LEADER">Wing Leader</option>
-                    </select>
-                  </div>
-
-                  {role === 'WING_LEADER' && (
-                    <div>
-                      <label className="block text-xs font-semibold text-[#4A4A4A] uppercase tracking-wider mb-1.5">
-                        Floor
-                      </label>
-                      <select
-                        value={assignedFloor}
-                        onChange={(e) => setAssignedFloor(e.target.value)}
-                        className="w-full h-[50px] px-3 bg-white border border-[#DADADA] focus:border-gold-500 rounded-[14px] text-xs font-bold text-[#4A4A4A] focus:outline-none shadow-sm"
-                      >
-                        {[4, 6].map((f) => (
-                          <option key={f} value={f}>
-                            Floor {f}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-
             <div>
               <label className="block text-xs font-semibold text-[#4A4A4A] uppercase tracking-wider mb-1.5">
-                Email Address / ID *
+                Email Address *
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400">
@@ -234,11 +117,12 @@ export const LandingPage = () => {
                 </div>
                 <input
                   type="email"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="e.g. aryansinhc673@gmail.com"
+                  placeholder="Enter your leader email"
                   required
-                  className="w-full h-[50px] pl-11 pr-4 bg-white border border-[#DADADA] focus:border-gold-500 focus:ring-4 focus:ring-gold-100 rounded-[14px] text-sm text-[#4A4A4A] placeholder-gray-400"
+                  className="w-full h-[50px] pl-11 pr-4 bg-white border border-[#DADADA] focus:border-gold-500 focus:ring-4 focus:ring-gold-100 rounded-[14px] text-base sm:text-sm text-[#4A4A4A] placeholder-gray-400"
                 />
               </div>
             </div>
@@ -246,16 +130,14 @@ export const LandingPage = () => {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-xs font-semibold text-[#4A4A4A] uppercase tracking-wider">
-                  {mode === 'register' ? 'Set Your Password *' : 'Password *'}
+                  Password *
                 </label>
-                {mode === 'login' && (
-                  <Link
-                    to="/forgot-password"
-                    className="text-xs font-semibold text-gold-600 hover:text-gold-700 transition-colors"
-                  >
-                    Forgot?
-                  </Link>
-                )}
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-semibold text-gold-600 hover:text-gold-700 transition-colors"
+                >
+                  Forgot?
+                </Link>
               </div>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400">
@@ -263,15 +145,17 @@ export const LandingPage = () => {
                 </div>
                 <input
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
                   required
-                  className="w-full h-[50px] pl-11 pr-12 bg-white border border-[#DADADA] focus:border-gold-500 focus:ring-4 focus:ring-gold-100 rounded-[14px] text-sm text-[#4A4A4A] placeholder-gray-400"
+                  className="w-full h-[50px] pl-11 pr-12 bg-white border border-[#DADADA] focus:border-gold-500 focus:ring-4 focus:ring-gold-100 rounded-[14px] text-base sm:text-sm text-[#4A4A4A] placeholder-gray-400"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                   className="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-400 hover:text-gray-600 transition-colors"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -287,13 +171,16 @@ export const LandingPage = () => {
               className="w-full mt-2 h-[52px] text-base font-bold shadow-soft-md"
               icon={ArrowRight}
             >
-              {mode === 'login' ? 'Sign In to Portal' : 'Save & Enter Portal'}
+              Sign In to Portal
             </Button>
           </form>
+
+          <p className="mt-5 text-[11px] text-center text-gray-400">
+            Access is restricted to authorized Hostel Leaders. Accounts are provisioned by administrators only.
+          </p>
         </motion.div>
       </main>
 
-      {/* Minimalist Professional Footer */}
       <motion.footer
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}

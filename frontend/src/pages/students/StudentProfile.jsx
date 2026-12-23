@@ -12,6 +12,9 @@ import { formatDate, calculateAge, isBirthdayToday, isBirthdayTomorrow } from '.
 import {
   formatAmbrishLabel,
   parseAmbrishBoolean,
+  formatPujaLabel,
+  parsePujaBoolean,
+  parseFoodList,
   getStudyYearLabel,
   getSemesterGroupsForYear,
   calculateAverageForSemesters,
@@ -281,7 +284,7 @@ export const StudentProfile = () => {
                 {student.whatsapp_number || student.student_mobile}
               </a>
             </div>
-            <div className="sm:col-span-2">
+            <div>
               <span className="text-gray-400 font-semibold block mb-1">Son of Ambrish</span>
               <span
                 className={`inline-flex items-center px-3 py-1 rounded-xl text-xs font-bold border ${parseAmbrishBoolean(student.is_son_of_ambrish) === true
@@ -293,6 +296,55 @@ export const StudentProfile = () => {
               >
                 {formatAmbrishLabel(student.is_son_of_ambrish)}
               </span>
+            </div>
+            <div>
+              <span className="text-gray-400 font-semibold block mb-1">Performs Puja</span>
+              <span
+                className={`inline-flex items-center px-3 py-1 rounded-xl text-xs font-bold border ${parsePujaBoolean(student.does_puja) === true
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                  : parsePujaBoolean(student.does_puja) === false
+                    ? 'bg-gray-100 text-gray-700 border-gray-200'
+                    : 'bg-gray-50 text-gray-500 border-gray-200'
+                  }`}
+              >
+                {formatPujaLabel(student.does_puja)}
+              </span>
+            </div>
+            <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <span className="text-gray-400 font-semibold block mb-1">Food Liked</span>
+                {parseFoodList(student.liked_food).length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {parseFoodList(student.liked_food).map((item) => (
+                      <span
+                        key={item}
+                        className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold"
+                      >
+                        {item}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-gray-500 text-xs">Not listed</span>
+                )}
+              </div>
+              <div>
+                <span className="text-gray-400 font-semibold block mb-1">Food Disliked</span>
+                {parseFoodList(student.disliked_food).length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {parseFoodList(student.disliked_food).map((item) => (
+                      <span
+                        key={item}
+                        className="px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 text-xs font-semibold"
+                      >
+                        {item}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-gray-500 text-xs">Not listed</span>
+                )}
+              </div>
             </div>
             <div className="sm:col-span-2">
               <span className="text-gray-400 font-semibold block mb-0.5">Hobbies & Interests</span>

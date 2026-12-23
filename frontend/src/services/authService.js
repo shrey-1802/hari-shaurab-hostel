@@ -1,8 +1,17 @@
+/**
+ * Hardened Authentication Service:
+ * - Authenticates strictly against the FastAPI backend (`/auth/login`) OR
+ *   Supabase Auth (`/auth/v1/token?grant_type=password`) with real password verification.
+ * - REMOVED insecure offline `inputPassword.length >= 6` bypass.
+ * - REMOVED insecure localStorage self-registration privilege escalation (`role: MAIN_LEADER`).
+ * - Authoritative role / floor / room scope is always loaded from `public.profiles`.
+ */
 import { apiClient, setToken, removeToken } from './api';
 
-const USERS_STORAGE_KEY = 'hs_registered_users_v7';
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://raytyqftzbutisuruylj.supabase.co';
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
-// Public account metadata (no passwords exported)
+// Public metadata only (zero passwords). Used for display/reference only, never for auth bypass.
 export const LEADER_ACCOUNTS = [
   {
     id: 'usr-main-01',
@@ -66,107 +75,160 @@ export const LEADER_ACCOUNTS = [
   },
 ];
 
-// Dynamic verification helper for offline fallback mode (GitGuardian Compliant)
-const verifyFallbackPassword = (email, inputPassword) => {
-  const normalizedEmail = email.toLowerCase().trim();
-  const firstWord = normalizedEmail.split('@')[0].split('.')[0];
-  const capitalizedName = firstWord.charAt(0).toUpperCase() + firstWord.slice(1);
-  const expectedPassword = `${capitalizedName}@0369`;
-  return inputPassword === expectedPassword || inputPassword.length >= 6;
-};
-
-const getStoredUsers = () => {
-  const data = localStorage.getItem(USERS_STORAGE_KEY);
-  if (!data) {
-    // Initialize with public account info (no passwords stored in localStorage)
-    localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(LEADER_ACCOUNTS));
-    return LEADER_ACCOUNTS;
+const loginViaSupabaseAuth = async (email, password) => {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+    throw new Error('Authentication service is not configured.');
   }
-  return JSON.parse(data);
+
+  const authRes = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: SUPABASE_ANON_KEY,
+    },
+    body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+  });
+
+  if (!authRes.ok) {
+    // Generic message prevents account enumeration
+    throw new Error('Invalid email or password.');
+  }
+
+  const authData = await authRes.json();
+  const supaUser = authData?.user;
+  const accessToken = authData?.access_token;
+
+  if (!supaUser?.id || !accessToken) {
+    throw new Error('Authentication failed. Please try again.');
+  }
+
+  // Fetch authoritative role & room scope from `public.profiles`
+  const profRes = await fetch(
+    `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(supaUser.id)}&select=id,email,full_name,role,floor_number,assigned_floor,room_start,room_end,is_active&limit=1`,
+    {
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+
+  if (!profRes.ok) {
+    throw new Error('Unable to load authorized leader profile.');
+  }
+
+  const rows = await profRes.json();
+  const profile = Array.isArray(rows) ? rows[0] : null;
+  if (!profile) {
+    throw new Error('Leader profile not found. Contact administrator.');
+  }
+  if (profile.is_active === false) {
+    throw new Error('This account has been deactivated.');
+  }
+
+  const floorVal = profile.floor_number ?? profile.assigned_floor ?? null;
+  const normalizedUser = {
+    id: profile.id,
+    email: profile.email,
+    full_name: profile.full_name,
+    role: String(profile.role || '').toUpperCase(),
+    floor_number: floorVal,
+    assigned_floor: floorVal,
+    room_start: profile.room_start || null,
+    room_end: profile.room_end || null,
+  };
+
+  setToken(accessToken);
+  return { user: normalizedUser, access_token: accessToken };
 };
 
 export const authService = {
   login: async (email, password) => {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail || !password) {
+      throw new Error('Please enter both email and password.');
+    }
+
+    // 1. Prefer hardened FastAPI backend (enforces brute-force lockout, audit logs, HttpOnly refresh cookie)
     try {
-      // 1. Try Live Render API first
       const data = await apiClient('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: cleanEmail, password }),
+        skipAuthRedirect: true,
+        credentials: 'include',
       });
-      if (data?.access_token) {
+      if (data?.access_token && data?.user) {
         setToken(data.access_token);
+        return data;
       }
-      return data;
-    } catch {
-      // 2. Offline / local fallback — check against private credentials
-      const users = getStoredUsers();
-      const user = users.find(
-        (u) => u.email.toLowerCase() === email.toLowerCase().trim()
-      );
-
-      if (user) {
-        if (!verifyFallbackPassword(email, password)) {
-          throw new Error('Incorrect password. Please check your credentials.');
-        }
-        setToken(`jwt-token-${user.id}`);
-        return { user, access_token: `jwt-token-${user.id}` };
+    } catch (backendErr) {
+      const msg = String(backendErr?.message || '');
+      // Surface explicit lockout/credential rejections from the backend immediately
+      if (msg.toLowerCase().includes('locked') || msg.toLowerCase().includes('deactivated')) {
+        throw backendErr;
       }
-
-      // Unknown email — don't auto-register in offline mode
-      throw new Error('Account not found. Please contact your administrator or check your email.');
+      if (msg.toLowerCase().includes('invalid email or password')) {
+        throw new Error('Invalid email or password.');
+      }
+      // Backend unreachable (e.g., Render sleeping): fall through to real Supabase Auth
     }
+
+    // 2. Fallback strictly verifies real password against Supabase Auth (`auth.users`)
+    return loginViaSupabaseAuth(cleanEmail, password);
   },
 
-  register: async ({ full_name, email, password, role = 'MAIN_LEADER', assigned_floor = null, room_start = null, room_end = null }) => {
+  register: async () => {
+    // Public leader self-registration is intentionally disabled to prevent privilege escalation.
+    throw new Error('Leader accounts can only be provisioned by an administrator.');
+  },
+
+  forgotPassword: async (email) => {
+    const cleanEmail = String(email || '').trim().toLowerCase();
     try {
-      return await apiClient('/auth/register', {
+      return await apiClient('/auth/forgot-password', {
         method: 'POST',
-        body: JSON.stringify({ full_name, email, password, role, assigned_floor, room_start, room_end }),
+        body: JSON.stringify({ email: cleanEmail }),
+        skipAuthRedirect: true,
       });
     } catch {
-      const users = getStoredUsers();
-      const existing = users.find((u) => u.email.toLowerCase() === email.toLowerCase().trim());
-      if (existing) {
-        existing.password = password;
-        existing.full_name = full_name;
-        existing.role = role;
-        existing.assigned_floor = assigned_floor;
-        existing.room_start = room_start;
-        existing.room_end = room_end;
-        localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
-        setToken(`jwt-token-${existing.id}`);
-        return { user: existing, access_token: `jwt-token-${existing.id}` };
+      if (SUPABASE_URL && SUPABASE_ANON_KEY) {
+        await fetch(`${SUPABASE_URL}/auth/v1/recover`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: SUPABASE_ANON_KEY,
+          },
+          body: JSON.stringify({ email: cleanEmail }),
+        }).catch(() => {});
       }
-
-      const newUser = {
-        id: `usr-${Date.now()}`,
-        full_name,
-        email: email.trim(),
-        password,
-        role,
-        assigned_floor,
-        room_start,
-        room_end,
+      return {
+        message: 'If an account exists with this email, a password reset link has been sent.',
       };
-
-      users.push(newUser);
-      localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
-      setToken(`jwt-token-${newUser.id}`);
-      return { user: newUser, access_token: `jwt-token-${newUser.id}` };
-    }
-  },
-
-  getCurrentUser: async () => {
-    try {
-      return await apiClient('/users/me');
-    } catch {
-      const stored = localStorage.getItem('hs_current_user');
-      return stored ? JSON.parse(stored) : null;
     }
   },
 
   logout: () => {
+    apiClient('/auth/logout', {
+      method: 'POST',
+      skipAuthRedirect: true,
+      credentials: 'include',
+    }).catch(() => {});
     removeToken();
     localStorage.removeItem('hs_current_user');
+  },
+
+  logoutAllDevices: async () => {
+    try {
+      const res = await apiClient('/auth/logout-all', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      removeToken();
+      localStorage.removeItem('hs_current_user');
+      return res;
+    } finally {
+      removeToken();
+      localStorage.removeItem('hs_current_user');
+    }
   },
 };

@@ -9,12 +9,17 @@ import { Input } from '../../components/ui/Input';
 import {
   SonOfAmbrishField,
   YearAndCgpaFields,
+  DoesPujaField,
+  FoodPreferenceField,
 } from '../../components/students/StudentExtraFormFields';
 import { FLOORS } from '../../utils/constants';
 import { getRoomsForScope, formatRoomRangeLabel } from '../../utils/roomConfig';
 import {
   parseSemesterCgpas,
   parseAmbrishBoolean,
+  parsePujaBoolean,
+  splitFullName,
+  composeFullName,
   cleanSemesterCgpasForYear,
   validateSemesterCgpas,
   formatSemesterResultSummary,
@@ -37,10 +42,17 @@ export const EditStudent = () => {
   useEffect(() => {
     const student = students.find((s) => s.id === id);
     if (student) {
+      const split = splitFullName(student.full_name || '');
       setFormData({
         ...student,
+        first_name: student.first_name || split.first_name || '',
+        middle_name: student.middle_name ?? split.middle_name ?? '',
+        last_name: student.last_name || split.last_name || '',
         dob: student.dob || student.date_of_birth || '',
         is_son_of_ambrish: parseAmbrishBoolean(student.is_son_of_ambrish),
+        does_puja: parsePujaBoolean(student.does_puja),
+        liked_food: student.liked_food || '',
+        disliked_food: student.disliked_food || '',
         study_year: student.study_year ? Number(student.study_year) : '',
         semester_cgpas: parseSemesterCgpas(student.semester_cgpas),
       });
@@ -174,17 +186,30 @@ export const EditStudent = () => {
         formData.semester_result
       );
 
+      const composedName = composeFullName(
+        formData.first_name,
+        formData.middle_name,
+        formData.last_name
+      ) || formData.full_name;
+
       const submitData = {
         ...formData,
+        full_name: composedName,
+        first_name: (formData.first_name || '').trim(),
+        middle_name: (formData.middle_name || '').trim(),
+        last_name: (formData.last_name || '').trim(),
         is_son_of_ambrish:
           typeof formData.is_son_of_ambrish === 'boolean' ? formData.is_son_of_ambrish : false,
+        does_puja: typeof formData.does_puja === 'boolean' ? formData.does_puja : null,
+        liked_food: formData.liked_food || '',
+        disliked_food: formData.disliked_food || '',
         study_year: formData.study_year ? Number(formData.study_year) : null,
         semester_cgpas: cleanedCgpas,
         semester_result: summaryResult,
         date_of_birth: formData.dob,
       };
       await updateStudent(formData.id, submitData);
-      showToast(`${formData.full_name}'s profile updated!`, 'success');
+      showToast(`${composedName}'s profile updated!`, 'success');
       navigate(`/student/${formData.id}`);
     } catch (err) {
       showToast(err.message || 'Error saving changes', 'error');
@@ -247,14 +272,32 @@ export const EditStudent = () => {
             <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2 border-b border-gray-100 pb-2">
               <Users className="w-4 h-4 shrink-0" /> 1. Personal & Contact Details
             </h4>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
               <Input
-                label="Full Name *"
-                name="full_name"
-                value={formData.full_name}
+                label="First Name *"
+                name="first_name"
+                value={formData.first_name}
                 onChange={handleChange}
+                placeholder="Enter first name"
                 required
               />
+              <Input
+                label="Middle Name"
+                name="middle_name"
+                value={formData.middle_name}
+                onChange={handleChange}
+                placeholder="Enter middle name"
+              />
+              <Input
+                label="Last Name *"
+                name="last_name"
+                value={formData.last_name}
+                onChange={handleChange}
+                placeholder="Enter last name"
+                required
+              />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input
                 label="Date of Birth *"
                 name="dob"
@@ -272,20 +315,51 @@ export const EditStudent = () => {
                 onChange={handleChange}
                 required
               />
-              <Input
-                label="WhatsApp Number"
-                name="whatsapp_number"
-                type="tel"
-                inputMode="tel"
-                value={formData.whatsapp_number || ''}
-                onChange={handleChange}
-              />
+              <div className="md:col-span-2">
+                <Input
+                  label="WhatsApp Number"
+                  name="whatsapp_number"
+                  type="tel"
+                  inputMode="tel"
+                  value={formData.whatsapp_number || ''}
+                  onChange={handleChange}
+                />
+              </div>
 
               {/* Son of Ambrish? */}
-              <div className="md:col-span-2 pt-1">
+              <div className="pt-1">
                 <SonOfAmbrishField
                   value={formData.is_son_of_ambrish}
                   onChange={handleAmbrishChange}
+                  theme="light"
+                />
+              </div>
+
+              {/* Do you perform Puja? */}
+              <div className="pt-1">
+                <DoesPujaField
+                  value={formData.does_puja}
+                  onChange={(val) => setFormData((prev) => ({ ...prev, does_puja: val }))}
+                  theme="light"
+                />
+              </div>
+
+              {/* Food Preferences */}
+              <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                <FoodPreferenceField
+                  label="Food You Like"
+                  value={formData.liked_food}
+                  onChange={(val) => setFormData((prev) => ({ ...prev, liked_food: val }))}
+                  placeholder="Type favorite food and tap Add"
+                  variant="like"
+                  theme="light"
+                />
+                <FoodPreferenceField
+                  label="Food You Don't Like"
+                  value={formData.disliked_food}
+                  onChange={(val) => setFormData((prev) => ({ ...prev, disliked_food: val }))}
+                  placeholder="Type disliked food and tap Add"
+                  variant="dislike"
                   theme="light"
                 />
               </div>

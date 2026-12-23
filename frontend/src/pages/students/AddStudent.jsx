@@ -9,6 +9,8 @@ import { Input } from '../../components/ui/Input';
 import {
   SonOfAmbrishField,
   YearAndCgpaFields,
+  DoesPujaField,
+  FoodPreferenceField,
 } from '../../components/students/StudentExtraFormFields';
 import { FLOORS } from '../../utils/constants';
 import { getRoomsForScope, formatRoomRangeLabel } from '../../utils/roomConfig';
@@ -16,6 +18,7 @@ import {
   cleanSemesterCgpasForYear,
   validateSemesterCgpas,
   formatSemesterResultSummary,
+  composeFullName,
 } from '../../utils/academicHelpers';
 import { usePageTitle } from '../../utils/usePageTitle';
 import {
@@ -43,12 +46,19 @@ export const AddStudent = () => {
 
   const [loading, setLoading] = useState(false);
   const [ambrishError, setAmbrishError] = useState('');
+  const [pujaError, setPujaError] = useState('');
   const [formData, setFormData] = useState({
     full_name: '',
+    first_name: '',
+    middle_name: '',
+    last_name: '',
     student_number: '',
     dob: '',
     student_mobile: '',
     is_son_of_ambrish: null,
+    does_puja: null,
+    liked_food: '',
+    disliked_food: '',
     parent_name: '',
     parent_mobile: '',
     college_name: '',
@@ -152,9 +162,25 @@ export const AddStudent = () => {
     }
 
     // 3. Validate Son of Ambrish selection
+    const composedName = composeFullName(
+      formData.first_name,
+      formData.middle_name,
+      formData.last_name
+    );
+    if (!formData.first_name.trim() || !formData.last_name.trim()) {
+      showToast('First Name and Last Name are required.', 'error');
+      return;
+    }
+
     if (typeof formData.is_son_of_ambrish !== 'boolean') {
       setAmbrishError('Please select whether the student is a Son of Ambrish.');
       showToast('Please select Yes or No for "Son of Ambrish?".', 'error');
+      return;
+    }
+
+    if (typeof formData.does_puja !== 'boolean') {
+      setPujaError('Please select whether the student performs Puja.');
+      showToast('Please select Yes or No for "Do you perform Puja?".', 'error');
       return;
     }
 
@@ -200,6 +226,10 @@ export const AddStudent = () => {
 
       const submitData = {
         ...formData,
+        full_name: composedName,
+        first_name: formData.first_name.trim(),
+        middle_name: formData.middle_name.trim(),
+        last_name: formData.last_name.trim(),
         study_year: formData.study_year ? Number(formData.study_year) : null,
         semester_cgpas: cleanedCgpas,
         semester_result: summaryResult,
@@ -207,7 +237,7 @@ export const AddStudent = () => {
         whatsapp_number: formData.student_mobile,
       };
       const created = await addStudent(submitData);
-      showToast(`${formData.full_name} registered successfully in Room ${formData.room_number}!`, 'success');
+      showToast(`${composedName} registered successfully in Room ${formData.room_number}!`, 'success');
       navigate(`/student/${created.id}`);
     } catch (error) {
       showToast(error.message || 'Error registering student. Please check fields.', 'error');
@@ -284,22 +314,41 @@ export const AddStudent = () => {
             <h4 className="text-xs font-bold uppercase tracking-wider text-gold-700 flex items-center gap-2 border-b border-gray-100 pb-2">
               <Users className="w-4 h-4 shrink-0" /> 1. Personal & Contact Details
             </h4>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
               <Input
-                label="Full Name *"
-                name="full_name"
-                value={formData.full_name}
+                label="First Name *"
+                name="first_name"
+                value={formData.first_name}
                 onChange={handleChange}
-                placeholder="e.g. Siddharth Sharma"
-                autoComplete="name"
+                placeholder="Enter first name"
+                autoComplete="given-name"
                 required
               />
+              <Input
+                label="Middle Name"
+                name="middle_name"
+                value={formData.middle_name}
+                onChange={handleChange}
+                placeholder="Enter middle name"
+                autoComplete="additional-name"
+              />
+              <Input
+                label="Last Name *"
+                name="last_name"
+                value={formData.last_name}
+                onChange={handleChange}
+                placeholder="Enter last name"
+                autoComplete="family-name"
+                required
+              />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input
                 label="Student Number / Enrollment ID *"
                 name="student_number"
                 value={formData.student_number}
                 onChange={handleChange}
-                placeholder="e.g. HS-2024-001 or Enrollment No."
+                placeholder="Enter enrollment / roll number"
                 required
               />
               <Input
@@ -311,26 +360,62 @@ export const AddStudent = () => {
                 onChange={handleChange}
                 required
               />
-              <Input
-                label="WhatsApp Number * (Compulsory)"
-                name="student_mobile"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={formData.student_mobile}
-                onChange={handleChange}
-                placeholder="+91 98765 43210"
-                required
-              />
+              <div className="md:col-span-2">
+                <Input
+                  label="WhatsApp Number * (Compulsory)"
+                  name="student_mobile"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  value={formData.student_mobile}
+                  onChange={handleChange}
+                  placeholder="+91 98765 43210"
+                  required
+                />
+              </div>
 
               {/* Son of Ambrish? */}
-              <div className="md:col-span-2 pt-1">
+              <div className="pt-1">
                 <SonOfAmbrishField
                   value={formData.is_son_of_ambrish}
                   onChange={handleAmbrishChange}
                   required
                   theme="light"
                   error={ambrishError}
+                />
+              </div>
+
+              {/* Do you perform Puja? */}
+              <div className="pt-1">
+                <DoesPujaField
+                  value={formData.does_puja}
+                  onChange={(val) => {
+                    setPujaError('');
+                    setFormData((prev) => ({ ...prev, does_puja: val }));
+                  }}
+                  required
+                  theme="light"
+                  error={pujaError}
+                />
+              </div>
+
+              {/* Food Preferences */}
+              <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                <FoodPreferenceField
+                  label="Food You Like"
+                  value={formData.liked_food}
+                  onChange={(val) => setFormData((prev) => ({ ...prev, liked_food: val }))}
+                  placeholder="Type favorite food and tap Add"
+                  variant="like"
+                  theme="light"
+                />
+                <FoodPreferenceField
+                  label="Food You Don't Like"
+                  value={formData.disliked_food}
+                  onChange={(val) => setFormData((prev) => ({ ...prev, disliked_food: val }))}
+                  placeholder="Type disliked food and tap Add"
+                  variant="dislike"
+                  theme="light"
                 />
               </div>
             </div>

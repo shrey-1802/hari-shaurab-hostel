@@ -10,7 +10,7 @@ import { Card } from '../../components/ui/Card';
 import { FLOORS, DEPARTMENTS, ROLES } from '../../utils/constants';
 import { formatRoomRangeLabel } from '../../utils/roomConfig';
 import { formatDate } from '../../utils/helpers';
-import { formatAmbrishLabel, getStudyYearLabel, formatSemesterResultSummary } from '../../utils/academicHelpers';
+import { formatAmbrishLabel, formatPujaLabel, getStudyYearLabel, formatSemesterResultSummary } from '../../utils/academicHelpers';
 import { usePageTitle } from '../../utils/usePageTitle';
 import { Modal } from '../../components/ui/Modal';
 import {
@@ -50,12 +50,13 @@ export const StudentList = () => {
 
   const handleExportCSV = () => {
     if (!visibleStudents.length) return;
-    const headers = ['ID,Full Name,Floor,Room,DOB,Mobile,Son of Ambrish,Year of Study,Semester CGPA,Parent Name,Parent Mobile,Department,College'];
+    const headers = ['ID,First Name,Middle Name,Last Name,Full Name,Floor,Room,DOB,Mobile,Son of Ambrish,Performs Puja,Food Liked,Food Disliked,Year of Study,Semester CGPA,Parent Name,Parent Mobile,Department,College'];
     const rows = visibleStudents.map(s => {
       const ambrishText = formatAmbrishLabel(s.is_son_of_ambrish);
+      const pujaText = formatPujaLabel(s.does_puja);
       const yearText = getStudyYearLabel(s.study_year) || '';
       const resultText = formatSemesterResultSummary(s.study_year, s.semester_cgpas, s.semester_result);
-      return `"${s.id}","${s.full_name}",${s.floor_number},"${s.room_number}","${s.dob}","${s.student_mobile}","${ambrishText}","${yearText}","${resultText}","${s.parent_name}","${s.parent_mobile}","${s.department}","${s.college_name}"`;
+      return `"${s.id}","${s.first_name || ''}","${s.middle_name || ''}","${s.last_name || ''}","${s.full_name}",${s.floor_number},"${s.room_number}","${s.dob}","${s.student_mobile}","${ambrishText}","${pujaText}","${s.liked_food || ''}","${s.disliked_food || ''}","${yearText}","${resultText}","${s.parent_name}","${s.parent_mobile}","${s.department}","${s.college_name}"`;
     });
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers, ...rows].join('\n');
     const encodedUri = encodeURI(csvContent);

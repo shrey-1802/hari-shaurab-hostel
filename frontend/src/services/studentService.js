@@ -1,6 +1,12 @@
 import { apiClient } from './api';
 import { cloudSyncService } from './cloudSyncService';
-import { parseSemesterCgpas, parseAmbrishBoolean } from '../utils/academicHelpers';
+import {
+  parseSemesterCgpas,
+  parseAmbrishBoolean,
+  parsePujaBoolean,
+  splitFullName,
+  composeFullName,
+} from '../utils/academicHelpers';
 import { getRoomCapacity } from '../utils/roomConfig';
 
 const LOCAL_STORAGE_KEY = 'hs_students_data';
@@ -32,10 +38,20 @@ const normalizeStudent = (s) => {
       extra = JSON.parse(s.address);
     } catch {}
   }
+  const split = splitFullName(s.full_name || '');
+  const firstName = s.first_name || extra.first_name || split.first_name || '';
+  const middleName = s.middle_name ?? extra.middle_name ?? split.middle_name ?? '';
+  const lastName = s.last_name || extra.last_name || split.last_name || '';
+  const fullName = s.full_name || composeFullName(firstName, middleName, lastName);
+
   return {
     ...s,
     ...extra,
     id: s.id || `stu-${Date.now()}`,
+    full_name: fullName,
+    first_name: firstName,
+    middle_name: middleName,
+    last_name: lastName,
     dob: s.dob || s.date_of_birth || '',
     date_of_birth: s.date_of_birth || s.dob || '',
     student_number: s.student_number || `STU-${s.id}`,
@@ -50,6 +66,11 @@ const normalizeStudent = (s) => {
     is_son_of_ambrish: parseAmbrishBoolean(
       s.is_son_of_ambrish !== undefined ? s.is_son_of_ambrish : extra.is_son_of_ambrish
     ),
+    does_puja: parsePujaBoolean(
+      s.does_puja !== undefined ? s.does_puja : extra.does_puja
+    ),
+    liked_food: extra.liked_food || s.liked_food || '',
+    disliked_food: extra.disliked_food || s.disliked_food || '',
     study_year:
       s.study_year !== undefined && s.study_year !== null && s.study_year !== ''
         ? Number(s.study_year)

@@ -3,6 +3,7 @@ import { Outlet, NavLink } from 'react-router-dom';
 import { Navbar } from './Navbar';
 import { Sidebar } from './Sidebar';
 import { Toast } from '../ui/Toast';
+import { BirthdayNotificationPermissionBanner } from '../notifications/BirthdayNotificationPermissionBanner';
 import { useNotifications } from '../../context/NotificationContext';
 import {
   LayoutDashboard,
@@ -49,6 +50,7 @@ export const DashboardLayout = () => {
 
         {/* Main Content Area: Fully Responsive & Prevents Overflow */}
         <main className="flex-1 p-3.5 sm:p-6 lg:p-8 overflow-y-auto w-full min-w-0 max-w-full pb-24 lg:pb-8">
+          <BirthdayNotificationPermissionBanner />
           <Outlet />
         </main>
       </div>

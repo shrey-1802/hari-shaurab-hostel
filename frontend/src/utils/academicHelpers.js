@@ -187,3 +187,59 @@ export const formatAmbrishLabel = (value) => {
   if (parsed === false) return 'No';
   return 'Not Specified';
 };
+
+/**
+ * Split a full_name string into { first_name, middle_name, last_name }.
+ */
+export const splitFullName = (fullName = '') => {
+  const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { first_name: '', middle_name: '', last_name: '' };
+  if (parts.length === 1) return { first_name: parts[0], middle_name: '', last_name: '' };
+  if (parts.length === 2) return { first_name: parts[0], middle_name: '', last_name: parts[1] };
+  return {
+    first_name: parts[0],
+    middle_name: parts.slice(1, -1).join(' '),
+    last_name: parts[parts.length - 1],
+  };
+};
+
+/**
+ * Compose full_name from first, middle, and last name parts.
+ */
+export const composeFullName = (firstName = '', middleName = '', lastName = '') => {
+  return [firstName, middleName, lastName]
+    .map((p) => String(p || '').trim())
+    .filter(Boolean)
+    .join(' ');
+};
+
+/**
+ * Normalize does_puja into boolean or null.
+ */
+export const parsePujaBoolean = (value) => parseAmbrishBoolean(value);
+
+export const formatPujaLabel = (value) => {
+  const parsed = parsePujaBoolean(value);
+  if (parsed === true) return 'Yes';
+  if (parsed === false) return 'No';
+  return 'Not Specified';
+};
+
+/**
+ * Parse comma-separated food string into trimmed unique list.
+ */
+export const parseFoodList = (value) => {
+  if (!value) return [];
+  if (Array.isArray(value)) {
+    return value.map((v) => String(v || '').trim()).filter(Boolean);
+  }
+  return String(value)
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+};
+
+export const formatFoodList = (items = []) => {
+  return parseFoodList(items).join(', ');
+};
+

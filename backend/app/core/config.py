@@ -28,8 +28,20 @@ class Settings(BaseSettings):
     # JWT
     JWT_SECRET_KEY: str
     JWT_ALGORITHM: str = "HS256"
+    JWT_ISSUER: str = "hari-saurabh-hostel-api"
+    JWT_AUDIENCE: str = "hari-saurabh-hostel-web"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+
+    # Security & Brute-Force Protection
+    MAX_FAILED_LOGIN_ATTEMPTS: int = 5
+    ACCOUNT_LOCKOUT_MINUTES: int = 15
+    MAX_REQUEST_BODY_BYTES: int = 10 * 1024 * 1024  # 10 MB
+
+    # Cookies (for HttpOnly refresh token)
+    COOKIE_SECURE: bool = False  # Set true in production (HTTPS)
+    COOKIE_SAMESITE: str = "lax"
+    COOKIE_DOMAIN: Optional[str] = None
 
     # CORS
     ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:5173"

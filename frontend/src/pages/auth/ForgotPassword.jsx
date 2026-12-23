@@ -3,15 +3,31 @@ import { Link } from 'react-router-dom';
 import { AnimatedLogo } from '../../components/ui/AnimatedLogo';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
+import { authService } from '../../services/authService';
 import { Mail, ArrowLeft, CheckCircle2 } from 'lucide-react';
 
 export const ForgotPassword = () => {
   const [email, setEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitted(true);
+    setLoading(true);
+    try {
+      const res = await authService.forgotPassword(email);
+      setMessage(
+        res?.message ||
+          'If an account exists with this email, a password reset link has been sent.'
+      );
+    } catch {
+      // Generic message prevents account enumeration even on unexpected errors
+      setMessage('If an account exists with this email, a password reset link has been sent.');
+    } finally {
+      setLoading(false);
+      setSubmitted(true);
+    }
   };
 
   return (
@@ -25,7 +41,7 @@ export const ForgotPassword = () => {
           <div className="text-center mb-6">
             <h2 className="text-2xl font-extrabold text-[#4A4A4A]">Password Recovery</h2>
             <p className="text-xs text-gray-500 mt-1">
-              Enter your email to receive a password reset link
+              Enter your registered email to receive password reset instructions
             </p>
           </div>
 
@@ -34,10 +50,8 @@ export const ForgotPassword = () => {
               <div className="w-12 h-12 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
-              <h4 className="text-base font-bold text-gray-800">Reset Email Sent</h4>
-              <p className="text-xs text-gray-500">
-                If an account exists for <span className="font-semibold text-gray-700">{email}</span>, you will receive instructions shortly.
-              </p>
+              <h4 className="text-base font-bold text-gray-800">Check Your Email</h4>
+              <p className="text-xs text-gray-500">{message}</p>
               <Link to="/login" className="block pt-2">
                 <Button variant="primary" size="md" className="w-full">
                   Return to Login
@@ -49,14 +63,15 @@ export const ForgotPassword = () => {
               <Input
                 label="Registered Email"
                 type="email"
+                autoComplete="email"
                 icon={Mail}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="leader@harisaurabh.com"
+                placeholder="Enter your leader email"
                 required
               />
 
-              <Button type="submit" variant="primary" size="lg" className="w-full mt-2">
+              <Button type="submit" variant="primary" size="lg" isLoading={loading} className="w-full mt-2">
                 Send Recovery Link
               </Button>
 

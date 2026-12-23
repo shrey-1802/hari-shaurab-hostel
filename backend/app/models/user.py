@@ -32,7 +32,6 @@ class User(Base):
     # Relationships
     created_students = relationship("Student", back_populates="creator", foreign_keys="Student.created_by")
     notifications = relationship("Notification", back_populates="recipient")
-    audit_logs = relationship("AuditLog", back_populates="user")
     browser_subscriptions = relationship("BrowserSubscription", back_populates="user")
     registration_links = relationship("RegistrationLink", back_populates="wing_leader")
 

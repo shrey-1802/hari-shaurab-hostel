@@ -16,10 +16,16 @@ class Student(Base):
 
     # Personal Info
     full_name = Column(String(255), nullable=False, index=True)
+    first_name = Column(String(120), nullable=True)
+    middle_name = Column(String(120), nullable=True)
+    last_name = Column(String(120), nullable=True)
     date_of_birth = Column(Date, nullable=False)
     student_number = Column(String(100), unique=True, nullable=False, index=True)
     student_mobile = Column(String(20), nullable=False)
     is_son_of_ambrish = Column(Boolean, nullable=True, default=False)
+    does_puja = Column(Boolean, nullable=True)
+    liked_food = Column(Text, nullable=True)
+    disliked_food = Column(Text, nullable=True)
 
     # Parent Info
     parent_name = Column(String(255), nullable=True)

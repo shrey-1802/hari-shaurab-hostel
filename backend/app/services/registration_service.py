@@ -173,10 +173,16 @@ class RegistrationService:
         # Auto-approve immediately (no manual approval workflow)
         student = Student(
             full_name=data["full_name"],
+            first_name=data.get("first_name"),
+            middle_name=data.get("middle_name"),
+            last_name=data.get("last_name"),
             date_of_birth=data["date_of_birth"],
             student_number=data["student_number"],
             student_mobile=data["student_mobile"],
             is_son_of_ambrish=data.get("is_son_of_ambrish", False),
+            does_puja=data.get("does_puja"),
+            liked_food=data.get("liked_food"),
+            disliked_food=data.get("disliked_food"),
             parent_name=data.get("parent_name"),
             parent_mobile=data.get("parent_mobile"),
             college_name=data.get("college_name"),

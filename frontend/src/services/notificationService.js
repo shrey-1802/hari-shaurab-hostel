@@ -89,10 +89,12 @@ export const notificationService = {
         const alreadyExists = existing.some((n) => n.dedupe_key === dedupeId || (n.student_id === student.id && n.created_at?.startsWith(todayStr) && n.timing_type === type));
 
         if (!alreadyExists) {
-          const title = isToday ? 'Birthday Reminder 🎂' : 'Birthday Reminder 🎂';
+          const title = isToday
+            ? `🎂 Birthday Today: ${student.full_name}`
+            : `🎈 Birthday Tomorrow: ${student.full_name}`;
           const message = isToday
-            ? `${student.full_name}'s birthday is today! (Room ${student.room_number}, Floor ${student.floor_number})`
-            : `${student.full_name}'s birthday is tomorrow. (Room ${student.room_number}, Floor ${student.floor_number})`;
+            ? `Today is ${student.full_name}'s birthday! (Room ${student.room_number}, Floor ${student.floor_number})`
+            : `Tomorrow is ${student.full_name}'s birthday! (Room ${student.room_number}, Floor ${student.floor_number})`;
 
           const notif = await notificationService.createNotification({
             title,

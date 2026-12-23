@@ -1,11 +1,14 @@
-import React from 'react';
-import { Check, X, Award, Sparkles, GraduationCap } from 'lucide-react';
+import React, { useState } from 'react';
+import { Check, X, Award, Sparkles, GraduationCap, Plus } from 'lucide-react';
 import {
   STUDY_YEARS,
   getSemesterGroupsForYear,
   calculateAverageForSemesters,
   calculateYearAverageCgpa,
   parseAmbrishBoolean,
+  parsePujaBoolean,
+  parseFoodList,
+  formatFoodList,
 } from '../../utils/academicHelpers';
 
 /**
@@ -378,6 +381,233 @@ export const YearAndCgpaFields = ({
             {legacyResult}
           </span>
           . Select a year above to record individual semester CGPAs.
+        </div>
+      )}
+    </div>
+  );
+};
+
+/**
+ * Responsive Yes/No selector for "Are you doing Puja?" field.
+ */
+export const DoesPujaField = ({
+  value,
+  onChange,
+  required = false,
+  theme = 'light',
+  error = '',
+}) => {
+  const isDark = theme === 'dark';
+  const parsed = parsePujaBoolean(value);
+
+  return (
+    <div className="w-full space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <label
+          className={`text-xs font-bold ${
+            isDark ? 'text-slate-300' : 'text-[#4A4A4A] uppercase tracking-wider font-semibold'
+          }`}
+        >
+          Do you perform Puja? {required && '*'}
+        </label>
+        <span className={`text-[11px] font-medium ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
+          Select Yes or No
+        </span>
+      </div>
+
+      <div
+        className="grid grid-cols-2 gap-2.5 sm:gap-3"
+        role="radiogroup"
+        aria-label="Does the student do Puja?"
+      >
+        <button
+          type="button"
+          role="radio"
+          aria-checked={parsed === true}
+          onClick={() => onChange(true)}
+          className={`min-h-[48px] sm:min-h-[52px] px-3 sm:px-4 rounded-[14px] border font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] focus:outline-none focus:ring-4 ${
+            parsed === true
+              ? isDark
+                ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-lg shadow-amber-500/20 focus:ring-amber-500/30'
+                : 'bg-gold-500 text-white border-gold-500 shadow-soft-sm focus:ring-gold-200'
+              : isDark
+              ? 'bg-slate-950 text-slate-300 border-slate-700 hover:border-amber-500/60 hover:text-white focus:ring-amber-500/20'
+              : 'bg-white text-[#4A4A4A] border-[#DADADA] hover:border-gold-400 hover:bg-gold-50/40 focus:ring-gold-100'
+          }`}
+        >
+          <span
+            className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+              parsed === true
+                ? isDark
+                  ? 'bg-slate-950/20 text-slate-950'
+                  : 'bg-white/25 text-white'
+                : isDark
+                ? 'bg-slate-800 text-slate-400'
+                : 'bg-gray-100 text-gray-400'
+            }`}
+          >
+            <Check className="w-3.5 h-3.5" />
+          </span>
+          <span>Yes</span>
+        </button>
+
+        <button
+          type="button"
+          role="radio"
+          aria-checked={parsed === false}
+          onClick={() => onChange(false)}
+          className={`min-h-[48px] sm:min-h-[52px] px-3 sm:px-4 rounded-[14px] border font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] focus:outline-none focus:ring-4 ${
+            parsed === false
+              ? isDark
+                ? 'bg-slate-200 text-slate-950 border-white shadow-md focus:ring-slate-400/30'
+                : 'bg-[#4A4A4A] text-white border-[#4A4A4A] shadow-soft-sm focus:ring-gray-200'
+              : isDark
+              ? 'bg-slate-950 text-slate-300 border-slate-700 hover:border-slate-500 hover:text-white focus:ring-slate-500/20'
+              : 'bg-white text-[#4A4A4A] border-[#DADADA] hover:border-gray-400 hover:bg-gray-50 focus:ring-gray-100'
+          }`}
+        >
+          <span
+            className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+              parsed === false
+                ? isDark
+                  ? 'bg-slate-950/15 text-slate-950'
+                  : 'bg-white/20 text-white'
+                : isDark
+                ? 'bg-slate-800 text-slate-400'
+                : 'bg-gray-100 text-gray-400'
+            }`}
+          >
+            <X className="w-3.5 h-3.5" />
+          </span>
+          <span>No</span>
+        </button>
+      </div>
+
+      {error && (
+        <p className={`text-xs font-medium ${isDark ? 'text-red-400' : 'text-red-500'}`}>{error}</p>
+      )}
+    </div>
+  );
+};
+
+/**
+ * Type-to-add Food Preference input (works with comma-separated typing, Enter key, or Add button).
+ */
+export const FoodPreferenceField = ({
+  label,
+  value = '',
+  onChange,
+  placeholder = 'Type food item and tap Add',
+  variant = 'like', // 'like' | 'dislike'
+  theme = 'light',
+}) => {
+  const isDark = theme === 'dark';
+  const [draft, setDraft] = useState('');
+  const items = parseFoodList(value);
+
+  const addItemsFromText = (rawText) => {
+    const newEntries = parseFoodList(rawText);
+    if (!newEntries.length) return;
+    const existingLower = new Set(items.map((i) => i.toLowerCase()));
+    const merged = [...items];
+    newEntries.forEach((entry) => {
+      if (!existingLower.has(entry.toLowerCase())) {
+        merged.push(entry);
+        existingLower.add(entry.toLowerCase());
+      }
+    });
+    onChange(formatFoodList(merged));
+    setDraft('');
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      addItemsFromText(draft);
+    }
+  };
+
+  const handleBlur = () => {
+    if (draft.trim()) {
+      addItemsFromText(draft);
+    }
+  };
+
+  const removeItem = (itemToRemove) => {
+    const updated = items.filter((item) => item !== itemToRemove);
+    onChange(formatFoodList(updated));
+  };
+
+  const chipStyle =
+    variant === 'like'
+      ? isDark
+        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+        : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+      : isDark
+      ? 'bg-red-500/15 text-red-300 border-red-500/30'
+      : 'bg-red-50 text-red-700 border-red-200';
+
+  return (
+    <div className="w-full space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <label
+          className={`text-xs font-bold ${
+            isDark ? 'text-slate-300' : 'text-[#4A4A4A] uppercase tracking-wider font-semibold'
+          }`}
+        >
+          {label}
+        </label>
+        <span className={`text-[11px] font-medium ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
+          Type &amp; press Enter or Add
+        </span>
+      </div>
+
+      <div className="flex items-stretch gap-2">
+        <input
+          type="text"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={handleKeyDown}
+          onBlur={handleBlur}
+          placeholder={placeholder}
+          className={`flex-1 min-w-0 h-12 sm:h-[52px] px-3.5 rounded-[14px] text-base sm:text-sm font-medium border transition-all focus:outline-none focus:ring-4 ${
+            isDark
+              ? 'bg-slate-950 border-slate-800 text-white placeholder-slate-500 focus:border-amber-500 focus:ring-amber-500/20'
+              : 'bg-white border-[#DADADA] text-[#4A4A4A] placeholder-gray-400 focus:border-gold-500 focus:ring-gold-100'
+          }`}
+        />
+        <button
+          type="button"
+          onClick={() => addItemsFromText(draft)}
+          className={`h-12 sm:h-[52px] px-3.5 sm:px-4 rounded-[14px] font-bold text-xs sm:text-sm flex items-center gap-1.5 shrink-0 transition-all active:scale-[0.98] ${
+            isDark
+              ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+              : 'bg-gold-500 text-white hover:bg-gold-600 shadow-soft-sm'
+          }`}
+        >
+          <Plus className="w-4 h-4 shrink-0" />
+          <span>Add</span>
+        </button>
+      </div>
+
+      {items.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 pt-1">
+          {items.map((item) => (
+            <span
+              key={item}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${chipStyle}`}
+            >
+              <span>{item}</span>
+              <button
+                type="button"
+                onClick={() => removeItem(item)}
+                aria-label={`Remove ${item}`}
+                className="opacity-70 hover:opacity-100"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          ))}
         </div>
       )}
     </div>

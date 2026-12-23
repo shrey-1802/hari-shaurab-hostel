@@ -29,10 +29,16 @@ class RegistrationLinkInfoResponse(BaseModel):
 
 class StudentSelfRegistrationCreate(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=255)
+    first_name: Optional[str] = None
+    middle_name: Optional[str] = None
+    last_name: Optional[str] = None
     date_of_birth: date
     student_number: str = Field(..., min_length=2, max_length=100)
     student_mobile: str = Field(..., min_length=10, max_length=20)
     is_son_of_ambrish: Optional[bool] = False
+    does_puja: Optional[bool] = None
+    liked_food: Optional[str] = None
+    disliked_food: Optional[str] = None
     parent_name: Optional[str] = None
     parent_mobile: Optional[str] = None
     college_name: Optional[str] = None
@@ -75,10 +81,16 @@ class StudentSelfRegistrationCreate(BaseModel):
 class RegistrationResponse(BaseModel):
     id: UUID
     full_name: str
+    first_name: Optional[str] = None
+    middle_name: Optional[str] = None
+    last_name: Optional[str] = None
     date_of_birth: date
     student_number: str
     student_mobile: str
     is_son_of_ambrish: Optional[bool] = False
+    does_puja: Optional[bool] = None
+    liked_food: Optional[str] = None
+    disliked_food: Optional[str] = None
     parent_name: Optional[str] = None
     parent_mobile: Optional[str] = None
     college_name: Optional[str] = None

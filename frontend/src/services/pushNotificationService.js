@@ -106,12 +106,12 @@ class PushNotificationService {
     }
 
     const title = isToday
-      ? `Birthday Reminder 🎂 Today!`
-      : `Birthday Reminder 🎂 Tomorrow!`;
+      ? `🎂 Birthday Today: ${student.full_name}`
+      : `🎈 Birthday Tomorrow: ${student.full_name}`;
 
     const body = isToday
-      ? `${student.full_name}'s birthday is today! (Room ${student.room_number}, Floor ${student.floor_number})`
-      : `${student.full_name}'s birthday is tomorrow. (Room ${student.room_number}, Floor ${student.floor_number})`;
+      ? `Today is ${student.full_name}'s birthday! (Room ${student.room_number}, Floor ${student.floor_number})`
+      : `Tomorrow is ${student.full_name}'s birthday! (Room ${student.room_number}, Floor ${student.floor_number})`;
 
     const cleanPhone = cleanWhatsAppNumber(student.whatsapp_number || student.student_mobile);
     const profileUrl = `${window.location.origin}/student/${student.id}`;

@@ -189,9 +189,15 @@ export const cloudSyncService = {
     const cleanPhoto = sanitizePhotoUrl(rawPhoto);
 
     const extraDetails = {
+      first_name: student.first_name || '',
+      middle_name: student.middle_name || '',
+      last_name: student.last_name || '',
       college_name: student.college_name || '',
       department: student.department || '',
       is_son_of_ambrish: typeof student.is_son_of_ambrish === 'boolean' ? student.is_son_of_ambrish : false,
+      does_puja: typeof student.does_puja === 'boolean' ? student.does_puja : null,
+      liked_food: student.liked_food || '',
+      disliked_food: student.disliked_food || '',
       study_year: student.study_year ? Number(student.study_year) : null,
       semester_cgpas: student.semester_cgpas || {},
       parent_name: student.parent_name || '',
@@ -207,11 +213,17 @@ export const cloudSyncService = {
 
     const initialPayload = {
       full_name: student.full_name || 'Hostel Student',
+      first_name: student.first_name || '',
+      middle_name: student.middle_name || '',
+      last_name: student.last_name || '',
       date_of_birth: student.dob || student.date_of_birth || '2000-01-01',
       student_number: student.student_number || `HS-${Date.now().toString().slice(-6)}`,
       student_mobile: student.student_mobile || student.mobile || '',
       mobile: student.student_mobile || student.mobile || '',
       is_son_of_ambrish: typeof student.is_son_of_ambrish === 'boolean' ? student.is_son_of_ambrish : false,
+      does_puja: typeof student.does_puja === 'boolean' ? student.does_puja : null,
+      liked_food: student.liked_food || '',
+      disliked_food: student.disliked_food || '',
       floor_number: Number(student.floor_number) || 4,
       room_number: String(student.room_number) || '401',
       profile_picture_url: cleanPhoto,
@@ -276,9 +288,15 @@ export const cloudSyncService = {
     const rawPhoto = student.profile_image_url || student.profile_picture_url;
 
     const extraDetails = {
+      first_name: student.first_name,
+      middle_name: student.middle_name,
+      last_name: student.last_name,
       college_name: student.college_name,
       department: student.department,
       is_son_of_ambrish: student.is_son_of_ambrish,
+      does_puja: student.does_puja,
+      liked_food: student.liked_food,
+      disliked_food: student.disliked_food,
       study_year: student.study_year !== undefined && student.study_year !== '' && student.study_year !== null ? Number(student.study_year) : student.study_year === '' ? null : undefined,
       semester_cgpas: student.semester_cgpas,
       parent_name: student.parent_name,
@@ -415,9 +433,15 @@ export const cloudSyncService = {
 
     for (const student of pendingLocal) {
       const extraDetails = {
+        first_name: student.first_name || '',
+        middle_name: student.middle_name || '',
+        last_name: student.last_name || '',
         college_name: student.college_name || '',
         department: student.department || '',
         is_son_of_ambrish: typeof student.is_son_of_ambrish === 'boolean' ? student.is_son_of_ambrish : false,
+        does_puja: typeof student.does_puja === 'boolean' ? student.does_puja : null,
+        liked_food: student.liked_food || '',
+        disliked_food: student.disliked_food || '',
         study_year: student.study_year ? Number(student.study_year) : null,
         semester_cgpas: student.semester_cgpas || {},
         parent_name: student.parent_name || '',
@@ -431,11 +455,17 @@ export const cloudSyncService = {
 
       const initialPayload = {
         full_name: student.full_name || 'Hostel Student',
+        first_name: student.first_name || '',
+        middle_name: student.middle_name || '',
+        last_name: student.last_name || '',
         date_of_birth: student.dob || student.date_of_birth || '2000-01-01',
         student_number: student.student_number || `HS-${Date.now().toString().slice(-6)}`,
         student_mobile: student.student_mobile || student.mobile || '',
         mobile: student.student_mobile || student.mobile || '',
         is_son_of_ambrish: typeof student.is_son_of_ambrish === 'boolean' ? student.is_son_of_ambrish : false,
+        does_puja: typeof student.does_puja === 'boolean' ? student.does_puja : null,
+        liked_food: student.liked_food || '',
+        disliked_food: student.disliked_food || '',
         floor_number: Number(student.floor_number) || 4,
         room_number: String(student.room_number) || '401',
         profile_picture_url: sanitizePhotoUrl(student.profile_picture_url || student.profile_image_url),

@@ -12,8 +12,10 @@ import { EditStudent } from '../pages/students/EditStudent';
 import { BirthdayDashboard } from '../pages/birthdays/BirthdayDashboard';
 import { NotificationCenter } from '../pages/notifications/NotificationCenter';
 import { Settings } from '../pages/settings/Settings';
+import { SecurityDashboard } from '../pages/security/SecurityDashboard';
 import { NotFound } from '../pages/NotFound';
 import { ProtectedRoute } from './ProtectedRoute';
+import { RoleRoute } from './RoleRoute';
 
 import { StudentSelfRegistrationPage } from '../pages/registration/StudentSelfRegistrationPage';
 
@@ -38,6 +40,11 @@ export const AppRoutes = () => {
           <Route path="/notifications" element={<NotificationCenter />} />
           <Route path="/profile" element={<Settings />} />
           <Route path="/settings" element={<Settings />} />
+
+          {/* Main Leader Only Security & Audit Log Dashboard */}
+          <Route element={<RoleRoute allowedRoles={['MAIN_LEADER']} />}>
+            <Route path="/security" element={<SecurityDashboard />} />
+          </Route>
         </Route>
       </Route>
 
