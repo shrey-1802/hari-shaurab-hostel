@@ -1,4 +1,4 @@
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://hari-saurabh-backend.onrender.com/api';
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://hari-shaurab-hostel.onrender.com/api/v1';
 
 export const ROLES = {
   MAIN_LEADER: 'MAIN_LEADER',

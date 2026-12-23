@@ -9,7 +9,11 @@
 import { apiClient, setToken, removeToken } from './api';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://raytyqftzbutisuruylj.supabase.co';
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+// Supabase anon key is intentionally public (scoped by Supabase Auth + RLS);
+// fallback matches cloudSyncService.js so Vercel builds work even if env vars aren't set yet.
+const SUPABASE_ANON_KEY =
+  import.meta.env.VITE_SUPABASE_ANON_KEY ||
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJheXR5cWZ0emJ1dGlzdXJ1eWxqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3NTc5NzksImV4cCI6MjEwNjMzMzk3OX0.w8jtteL7cll2n4BFr9mbcS9kyvp1tbX8ZPbrhEtbCGI';
 
 // Public metadata only (zero passwords). Used for display/reference only, never for auth bypass.
 export const LEADER_ACCOUNTS = [

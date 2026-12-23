@@ -198,10 +198,13 @@ class AuthService:
         # 1. Authenticate against Supabase Auth + public.profiles (live DB)
         user_info = await self._authenticate_via_supabase(normalized_email, password)
 
-        # 2. Fallback to local `public.users` table only if present
+        # 2. Fallback to local `public.users` table only if present.
+        # Use a savepoint (begin_nested) so a missing `public.users` table in Supabase-only
+        # deployments doesn't abort the PostgreSQL transaction and break login_attempts logging.
         if not user_info:
             try:
-                user = await self.user_repo.get_by_email(normalized_email)
+                async with self.db.begin_nested():
+                    user = await self.user_repo.get_by_email(normalized_email)
                 if user and verify_password(password, user.hashed_password):
                     if not user.is_active:
                         raise AuthenticationError("Account is deactivated")
@@ -218,7 +221,7 @@ class AuthService:
             except AuthenticationError:
                 raise
             except Exception:
-                # `public.users` table does not exist in Supabase-only deployments
+                # `public.users` table does not exist in Supabase-only deployments; savepoint rolled back cleanly
                 user_info = None
 
         if not user_info:
