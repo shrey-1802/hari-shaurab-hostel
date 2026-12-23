@@ -33,9 +33,6 @@ export const Sidebar = ({ onClose, isMobile = false }) => {
       badge: unreadCount > 0 ? unreadCount : null,
     },
     { to: '/settings', label: 'Settings & Profile', icon: Settings },
-    ...(isMainLeader
-      ? [{ to: '/security', label: 'Security & Audit', icon: ShieldCheck }]
-      : []),
   ];
 
   const handleNavClick = () => {
