@@ -11,10 +11,12 @@
 
 @keyframes pulseGoldGlow {
   0%, 100% {
-    box-shadow: 0 0 15px rgba(230, 162, 60, 0.25), 0 0 30px rgba(242, 196, 109, 0.15);
+    opacity: 0.78;
+    transform: scale(1);
   }
   50% {
-    box-shadow: 0 0 30px rgba(230, 162, 60, 0.45), 0 0 60px rgba(242, 196, 109, 0.3);
+    opacity: 1;
+    transform: scale(1.03);
   }
 }
 

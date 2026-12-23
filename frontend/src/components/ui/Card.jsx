@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 
 export const Card = ({
   children,
@@ -10,15 +9,18 @@ export const Card = ({
   ...props
 }) => {
   return (
-    <motion.div
-      whileHover={hover ? { y: -4, transition: { duration: 0.2 } } : {}}
+    <div
       onClick={onClick}
-      className={`rounded-[20px] sm:rounded-[24px] bg-white border border-[#DADADA]/80 p-4 sm:p-6 shadow-soft-sm transition-all duration-300 min-w-0 ${
+      className={`rounded-[20px] sm:rounded-[24px] bg-white border border-[#DADADA]/80 p-4 sm:p-6 shadow-soft-sm min-w-0 ${
         glass ? 'glass-card' : ''
-      } ${hover ? 'hover:shadow-soft-md hover:border-gold-300/80' : ''} ${className}`}
+      } ${
+        hover
+          ? 'transition-[transform,box-shadow,border-color] duration-200 lg:hover:-translate-y-1 lg:hover:shadow-soft-md lg:hover:border-gold-300/80'
+          : ''
+      } ${className}`}
       {...props}
     >
       {children}
-    </motion.div>
+    </div>
   );
 };

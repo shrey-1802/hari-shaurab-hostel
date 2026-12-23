@@ -101,7 +101,7 @@ export const Sidebar = ({ onClose, isMobile = false }) => {
                 to={item.to}
                 onClick={handleNavClick}
                 className={({ isActive }) =>
-                  `flex items-center justify-between px-4 py-3 rounded-2xl text-sm font-semibold transition-all duration-200 ${
+                  `flex items-center justify-between px-4 py-3 rounded-2xl text-sm font-semibold transition-colors duration-150 ${
                     isActive
                       ? 'bg-gold-50 text-gold-700 border-l-4 border-gold-500 shadow-sm font-bold pl-3'
                       : 'text-gray-600 hover:bg-gold-50/50 hover:text-gold-700'
@@ -113,7 +113,7 @@ export const Sidebar = ({ onClose, isMobile = false }) => {
                   <span>{item.label}</span>
                 </div>
                 {item.badge && (
-                  <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-gold-500 text-white shadow-gold-glow animate-pulse">
+                  <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-gold-500 text-white">
                     {item.badge}
                   </span>
                 )}

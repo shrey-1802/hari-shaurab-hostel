@@ -267,8 +267,8 @@ export const StudentSelfRegistrationPage = () => {
 
   if (error || !linkInfo) {
     return (
-      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-slate-900/90 border border-red-500/30 rounded-3xl p-6 sm:p-8 text-center space-y-6 shadow-2xl backdrop-blur-xl">
+      <div className="min-h-[100dvh] bg-slate-950 text-white flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-slate-900 border border-red-500/30 rounded-3xl p-6 sm:p-8 text-center space-y-6 shadow-xl">
           <div className="w-16 h-16 rounded-2xl bg-red-500/10 text-red-400 flex items-center justify-center mx-auto border border-red-500/20">
             <AlertTriangle className="w-8 h-8" />
           </div>
@@ -297,9 +297,9 @@ export const StudentSelfRegistrationPage = () => {
     );
 
     return (
-      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4">
-        <div className="max-w-lg w-full bg-slate-900/90 border border-emerald-500/30 rounded-3xl p-6 sm:p-8 text-center space-y-6 shadow-2xl backdrop-blur-xl">
-          <div className="w-20 h-20 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto ring-8 ring-emerald-500/10 animate-bounce">
+      <div className="min-h-[100dvh] bg-slate-950 text-white flex items-center justify-center p-4">
+        <div className="max-w-lg w-full bg-slate-900 border border-emerald-500/30 rounded-3xl p-6 sm:p-8 text-center space-y-6 shadow-xl">
+          <div className="w-20 h-20 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto ring-8 ring-emerald-500/10">
             <CheckCircle2 className="w-10 h-10" />
           </div>
           <div>
@@ -362,16 +362,16 @@ export const StudentSelfRegistrationPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 py-5 sm:py-10 px-3 sm:px-6 lg:px-8 w-full overflow-x-hidden">
+    <div className="min-h-[100dvh] bg-slate-950 text-slate-100 py-5 sm:py-10 px-3 sm:px-6 lg:px-8 w-full overflow-x-clip">
       <div className="max-w-4xl mx-auto space-y-5 sm:space-y-8 w-full min-w-0">
 
         {/* Top Header Card */}
-        <div className="bg-gradient-to-r from-amber-500 via-amber-600 to-yellow-600 rounded-2xl sm:rounded-3xl p-5 sm:p-8 lg:p-10 text-slate-950 shadow-2xl relative overflow-hidden">
-          <div className="absolute -right-10 -bottom-10 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
+        <div className="bg-gradient-to-r from-amber-500 via-amber-600 to-yellow-600 rounded-2xl sm:rounded-3xl p-5 sm:p-8 lg:p-10 text-slate-950 shadow-xl relative overflow-hidden">
+          <div className="hidden sm:block absolute -right-10 -bottom-10 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
 
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6 relative z-10">
             <div className="space-y-2 min-w-0">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950/15 text-slate-950 text-[11px] sm:text-xs font-black uppercase tracking-wider backdrop-blur-md">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950/15 text-slate-950 text-[11px] sm:text-xs font-black uppercase tracking-wider">
                 <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 Student Self Registration
               </div>
@@ -385,7 +385,7 @@ export const StudentSelfRegistrationPage = () => {
               </p>
             </div>
 
-            <div className="bg-slate-950/20 backdrop-blur-md rounded-2xl p-3.5 sm:p-4 text-slate-950 text-left border border-slate-950/10 w-full md:w-auto md:min-w-[210px] shrink-0">
+            <div className="bg-slate-950/20 rounded-2xl p-3.5 sm:p-4 text-slate-950 text-left border border-slate-950/10 w-full md:w-auto md:min-w-[210px] shrink-0">
               <div className="text-[10px] uppercase font-bold text-slate-900/70 tracking-wider">Assigned Leader</div>
               <div className="font-extrabold text-sm text-slate-950">{linkInfo.wing_leader_name}</div>
               <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950 text-amber-400 text-xs font-extrabold">
@@ -401,7 +401,7 @@ export const StudentSelfRegistrationPage = () => {
         {/* Form Container */}
         <form
           onSubmit={handleSubmit}
-          className="bg-slate-900/90 border border-slate-800 rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 shadow-2xl backdrop-blur-xl space-y-6 sm:space-y-8 w-full min-w-0"
+          className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 shadow-xl space-y-6 sm:space-y-8 w-full min-w-0"
         >
 
           {/* Section 1: Locked Floor & Room Selection */}

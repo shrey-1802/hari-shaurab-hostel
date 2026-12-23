@@ -16,7 +16,7 @@ export const Navbar = ({ isLanding = false, onToggleMobileMenu, isMobileMenuOpen
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white/90 backdrop-blur-md border-b border-gray-200/80 transition-all duration-200">
+    <header className="sticky top-0 z-40 w-full bg-white border-b border-gray-200/80 shadow-[0_1px_6px_rgba(0,0,0,0.04)]">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-4">
         {/* Left: Hamburger (Mobile) + Logo & Brand */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -79,7 +79,8 @@ export const Navbar = ({ isLanding = false, onToggleMobileMenu, isMobileMenuOpen
                     <img
                       src={user.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'}
                       alt={user.full_name}
-                      className="w-8 h-8 sm:w-10 sm:h-10 rounded-full object-cover ring-2 ring-gold-400 group-hover:ring-gold-500 transition-all"
+                      decoding="async"
+                      className="w-8 h-8 sm:w-10 sm:h-10 rounded-full object-cover ring-2 ring-gold-400 group-hover:ring-gold-500 transition-shadow"
                     />
                     <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 rounded-full border-2 border-white" />
                   </div>

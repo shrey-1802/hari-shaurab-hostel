@@ -98,7 +98,7 @@ export const NotificationDrawer = ({ isOpen, onClose }) => {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/30 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/40"
           />
 
           {/* Drawer Panel */}

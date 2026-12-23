@@ -45,25 +45,25 @@ export const LandingPage = () => {
 
   return (
     <div className="min-h-screen bg-[#F7F8FA] subtle-gold-mesh flex flex-col justify-between items-center selection:bg-gold-500 selection:text-white relative overflow-hidden px-4 py-8">
-      {/* Dynamic Background Ambient Orbs */}
-      <div className="absolute -top-24 -left-24 w-96 h-96 bg-gradient-to-br from-gold-300/20 to-amber-400/10 rounded-full blur-3xl pointer-events-none -z-10 animate-pulse-glow" />
-      <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-gradient-to-tl from-amber-300/20 to-gold-400/10 rounded-full blur-3xl pointer-events-none -z-10 animate-float" />
+      {/* Subtle static ambient glow on desktop only (prevents mobile/tablet blur lag) */}
+      <div className="hidden lg:block absolute -top-24 -left-24 w-96 h-96 bg-gradient-to-br from-gold-300/20 to-amber-400/10 rounded-full blur-2xl pointer-events-none -z-10" />
+      <div className="hidden lg:block absolute -bottom-24 -right-24 w-96 h-96 bg-gradient-to-tl from-amber-300/20 to-gold-400/10 rounded-full blur-2xl pointer-events-none -z-10" />
 
       {/* Top Security & System Status Bar */}
       <motion.header
-        initial={{ opacity: 0, y: -15 }}
+        initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
+        transition={{ duration: 0.35 }}
         className="w-full max-w-5xl flex items-center justify-between z-10"
       >
         <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
           <span className="text-xs font-semibold text-gray-500 tracking-wider uppercase">
             System Online
           </span>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/80 backdrop-blur-md border border-gold-200/80 shadow-soft-sm text-[11px] font-bold text-gold-800">
+        <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-gold-200/80 shadow-soft-sm text-[11px] font-bold text-gold-800">
           <ShieldCheck className="w-3.5 h-3.5 text-gold-600" />
           <span>Protected &amp; Audited Portal</span>
         </div>
@@ -72,21 +72,21 @@ export const LandingPage = () => {
       {/* Central Focused Area: Animated Logo & Sign-In Form */}
       <main className="w-full max-w-[450px] flex flex-col items-center justify-center my-auto py-4 z-10">
         <motion.div
-          initial={{ opacity: 0, scale: 0.9, y: 15 }}
+          initial={{ opacity: 0, scale: 0.96, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
+          transition={{ duration: 0.35 }}
           className="mb-6 flex flex-col items-center text-center"
         >
           <AnimatedLogo size="hero" showText={false} animated={true} />
         </motion.div>
 
         <motion.div
-          initial={{ opacity: 0, y: 25 }}
+          initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.15 }}
-          className="w-full bg-white/95 backdrop-blur-xl rounded-[28px] border border-gold-200/90 shadow-soft-lg p-7 sm:p-9 relative overflow-hidden"
+          transition={{ duration: 0.35, delay: 0.05 }}
+          className="w-full bg-white rounded-[28px] border border-gold-200/90 shadow-soft-lg p-6 sm:p-9 relative overflow-hidden"
         >
-          <div className="absolute top-0 right-0 w-32 h-32 bg-gold-200/30 rounded-full blur-2xl pointer-events-none" />
+          <div className="hidden sm:block absolute top-0 right-0 w-32 h-32 bg-gold-200/25 rounded-full blur-2xl pointer-events-none" />
 
           <div className="text-center mb-6">
             <h2 className="text-xl font-bold text-[#4A4A4A]">Hostel Leader Sign In</h2>

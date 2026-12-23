@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 
 export const Button = ({
   children,
@@ -13,7 +12,8 @@ export const Button = ({
   onClick,
   ...props
 }) => {
-  const baseStyles = 'inline-flex items-center justify-center font-semibold transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-gold-400 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed select-none';
+  const baseStyles =
+    'inline-flex items-center justify-center font-semibold transition-[transform,background-color,border-color,color,box-shadow] duration-150 active:scale-[0.98] touch-manipulation focus:outline-none focus:ring-2 focus:ring-gold-400 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 select-none';
 
   const sizeStyles = {
     sm: 'text-xs px-3.5 py-2 rounded-xl gap-1.5',
@@ -30,9 +30,7 @@ export const Button = ({
   };
 
   return (
-    <motion.button
-      whileHover={!disabled && !isLoading ? { scale: 1.02 } : {}}
-      whileTap={!disabled && !isLoading ? { scale: 0.98 } : {}}
+    <button
       type={type}
       onClick={onClick}
       disabled={disabled || isLoading}
@@ -48,6 +46,6 @@ export const Button = ({
         <Icon className={size === 'sm' ? 'w-4 h-4' : 'w-5 h-5'} />
       ) : null}
       {children}
-    </motion.button>
+    </button>
   );
 };

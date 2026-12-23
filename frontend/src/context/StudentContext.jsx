@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { studentService } from '../services/studentService';
 import { notificationService } from '../services/notificationService';
 import { isBirthdayToday, isBirthdayThisWeek } from '../utils/helpers';
@@ -8,6 +8,29 @@ import { getRoomCapacity, isRoomInWingScope } from '../utils/roomConfig';
 
 const StudentContext = createContext();
 
+const getStudentsSignature = (list = []) =>
+  list
+    .map((s) =>
+      [
+        s.id,
+        s.updated_at || '',
+        s.full_name || '',
+        s.floor_number ?? '',
+        s.room_number || '',
+        s.dob || '',
+        s.department || '',
+        s.student_mobile || '',
+        s.is_son_of_ambrish ?? '',
+        s.does_puja ?? '',
+        s.liked_food || '',
+        s.disliked_food || '',
+        s.study_year || '',
+        s.semester_result || '',
+        s.profile_image_url ? s.profile_image_url.length : 0,
+      ].join(':')
+    )
+    .join('|');
+
 export const StudentProvider = ({ children }) => {
   const { user } = useAuth();
   const [students, setStudents] = useState([]);
@@ -15,74 +38,102 @@ export const StudentProvider = ({ children }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFloor, setSelectedFloor] = useState('ALL');
   const [selectedDept, setSelectedDept] = useState('ALL');
+  const lastSignatureRef = useRef('');
+  const lastBirthdaySyncDayRef = useRef('');
+  const inFlightRef = useRef(false);
 
-  const fetchStudents = async (isBackground = false) => {
+  const fetchStudents = useCallback(async (isBackground = false) => {
     if (!user) {
       setStudents([]);
+      lastSignatureRef.current = '';
       setLoading(false);
       return;
     }
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     if (!isBackground) setLoading(true);
     try {
       const data = await studentService.getAll();
-      setStudents(data);
-      // Synchronize database notifications & browser push alerts for Today and Tomorrow
-      notificationService.syncBirthdayNotifications(data, user).catch(() => {});
+      const nextSig = getStudentsSignature(data);
+      const dataChanged = nextSig !== lastSignatureRef.current;
+
+      // Avoid full-tree re-renders on mobile when cloud data has not changed.
+      if (dataChanged) {
+        lastSignatureRef.current = nextSig;
+        setStudents(data);
+      }
+
+      // Sync birthday notifications only when student data changes or once per calendar day.
+      const todayKey = new Date().toISOString().slice(0, 10);
+      if (dataChanged || lastBirthdaySyncDayRef.current !== todayKey) {
+        lastBirthdaySyncDayRef.current = todayKey;
+        notificationService.syncBirthdayNotifications(data, user).catch(() => {});
+      }
     } catch (error) {
       console.error('Failed to load students:', error);
     } finally {
+      inFlightRef.current = false;
       if (!isBackground) setLoading(false);
     }
-  };
+  }, [user]);
 
   useEffect(() => {
     if (!user) {
       setStudents([]);
+      lastSignatureRef.current = '';
       setLoading(false);
       return;
     }
 
     fetchStudents(false);
 
-    // 4-second live cloud sync interval: Ensures Wing Leader changes automatically
-    // reflect to Main Leader and Main Leader changes reflect to Wing Leaders in real-time
+    // Visibility-aware 30s sync interval (pauses completely when phone screen/tab is hidden)
     const syncInterval = setInterval(() => {
-      fetchStudents(true);
-    }, 4000);
+      if (document.visibilityState === 'visible') {
+        fetchStudents(true);
+      }
+    }, 30000);
 
-    // Listen for storage updates across tabs & window focus
+    // Listen for instant local updates, cross-tab storage, and returning to the app
     const handleRefresh = () => {
-      fetchStudents();
+      fetchStudents(true);
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchStudents(true);
+      }
     };
     window.addEventListener('storage', handleRefresh);
     window.addEventListener('student_data_changed', handleRefresh);
     window.addEventListener('focus', handleRefresh);
+    document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       clearInterval(syncInterval);
       window.removeEventListener('storage', handleRefresh);
       window.removeEventListener('student_data_changed', handleRefresh);
       window.removeEventListener('focus', handleRefresh);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [user]);
+  }, [user, fetchStudents]);
 
   // Helper to check if a room is in leader's assigned room range (incl. 4000 for 410-418 & 6000 for 610-618)
-  const isRoomInScope = (room, start, end, floor = null) => {
+  const isRoomInScope = useCallback((room, start, end, floor = null) => {
     return isRoomInWingScope(room, start, end, floor);
-  };
+  }, []);
 
   // Check if current user has permission to view/edit a given student
-  const canAccessStudent = (student) => {
+  const canAccessStudent = useCallback((student) => {
     if (!user || !student) return false;
     const role = (user.role || '').toUpperCase();
     if (role === ROLES.MAIN_LEADER || role === 'MAIN_LEADER') return true;
     const assignedFloor = user.assigned_floor ?? user.floor_number;
     if (assignedFloor !== null && assignedFloor !== undefined && Number(student.floor_number) !== Number(assignedFloor)) return false;
     return isRoomInScope(student.room_number, user.room_start, user.room_end, student.floor_number);
-  };
+  }, [user, isRoomInScope]);
 
   // Calculate live occupancy for a room (6 for rooms 4000/6000, 2 for standard rooms)
-  const getRoomOccupancy = (floor, room, excludeStudentId = null) => {
+  const getRoomOccupancy = useCallback((floor, room, excludeStudentId = null) => {
     const capacity = getRoomCapacity(room);
     if (!room || !floor) {
       return { count: 0, occupied: 0, capacity, isFull: false, availableSlots: capacity, students: [] };
@@ -103,7 +154,7 @@ export const StudentProvider = ({ children }) => {
       availableSlots: Math.max(0, capacity - count),
       students: roomStudents,
     };
-  };
+  }, [students]);
 
   // Filter based on user role:
   // - Main Leader: can see all students across all floors/wings (incl. 4000 & 6000)
@@ -146,29 +197,29 @@ export const StudentProvider = ({ children }) => {
 
       return true;
     });
-  }, [students, user, selectedFloor, selectedDept, searchQuery]);
+  }, [students, user, selectedFloor, selectedDept, searchQuery, isRoomInScope]);
 
-  const addStudent = async (studentData) => {
+  const addStudent = useCallback(async (studentData) => {
     const created = await studentService.create(studentData, user);
-    await fetchStudents();
+    await fetchStudents(true);
     return created;
-  };
+  }, [user, fetchStudents]);
 
-  const updateStudent = async (id, studentData) => {
+  const updateStudent = useCallback(async (id, studentData) => {
     const updated = await studentService.update(id, studentData);
-    await fetchStudents();
+    await fetchStudents(true);
     return updated;
-  };
+  }, [fetchStudents]);
 
-  const deleteStudent = async (id) => {
+  const deleteStudent = useCallback(async (id) => {
     await studentService.delete(id);
-    await fetchStudents();
-  };
+    await fetchStudents(true);
+  }, [fetchStudents]);
 
-  const clearAllStudents = async () => {
+  const clearAllStudents = useCallback(async () => {
     await studentService.clearAll();
-    await fetchStudents();
-  };
+    await fetchStudents(true);
+  }, [fetchStudents]);
 
   // Metrics
   const stats = useMemo(() => {
@@ -194,29 +245,45 @@ export const StudentProvider = ({ children }) => {
     };
   }, [students, visibleStudents, user]);
 
+  const value = useMemo(() => ({
+    students,
+    visibleStudents,
+    loading,
+    searchQuery,
+    setSearchQuery,
+    selectedFloor,
+    setSelectedFloor,
+    selectedDept,
+    setSelectedDept,
+    fetchStudents,
+    addStudent,
+    updateStudent,
+    deleteStudent,
+    clearAllStudents,
+    stats,
+    getRoomOccupancy,
+    canAccessStudent,
+    isRoomInScope,
+  }), [
+    students,
+    visibleStudents,
+    loading,
+    searchQuery,
+    selectedFloor,
+    selectedDept,
+    fetchStudents,
+    addStudent,
+    updateStudent,
+    deleteStudent,
+    clearAllStudents,
+    stats,
+    getRoomOccupancy,
+    canAccessStudent,
+    isRoomInScope,
+  ]);
+
   return (
-    <StudentContext.Provider
-      value={{
-        students,
-        visibleStudents,
-        loading,
-        searchQuery,
-        setSearchQuery,
-        selectedFloor,
-        setSelectedFloor,
-        selectedDept,
-        setSelectedDept,
-        fetchStudents,
-        addStudent,
-        updateStudent,
-        deleteStudent,
-        clearAllStudents,
-        stats,
-        getRoomOccupancy,
-        canAccessStudent,
-        isRoomInScope,
-      }}
-    >
+    <StudentContext.Provider value={value}>
       {children}
     </StudentContext.Provider>
   );

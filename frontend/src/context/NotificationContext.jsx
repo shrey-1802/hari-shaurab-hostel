@@ -1,92 +1,145 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { notificationService } from '../services/notificationService';
 import { pushNotificationService } from '../services/pushNotificationService';
 import { useAuth } from './AuthContext';
 
 const NotificationContext = createContext();
 
+const getNotificationsSignature = (list = []) =>
+  list.map((n) => `${n.id}:${n.is_read ? 1 : 0}`).join('|');
+
 export const NotificationProvider = ({ children }) => {
   const { user } = useAuth();
   const [notifications, setNotifications] = useState([]);
   const [toast, setToast] = useState(null);
+  const lastSigRef = useRef('');
+  const toastTimerRef = useRef(null);
 
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
     if (!user) {
       setNotifications([]);
+      lastSigRef.current = '';
       return;
     }
     try {
       const data = await notificationService.getNotifications();
-      setNotifications(data);
+      const nextSig = getNotificationsSignature(data);
+      if (nextSig !== lastSigRef.current) {
+        lastSigRef.current = nextSig;
+        setNotifications(data);
+      }
     } catch (err) {
       console.error(err);
     }
-  };
+  }, [user]);
 
   useEffect(() => {
     if (!user) {
       setNotifications([]);
+      lastSigRef.current = '';
       return;
     }
 
     fetchNotifications();
 
+    // Visibility-aware 45s polling (pauses when phone screen or browser tab is hidden)
     const intervalId = setInterval(() => {
-      fetchNotifications();
-    }, 6000);
+      if (document.visibilityState === 'visible') {
+        fetchNotifications();
+      }
+    }, 45000);
 
-    return () => clearInterval(intervalId);
-  }, [user]);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchNotifications();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
 
-  const syncBirthdays = async (students = [], user = null) => {
+    return () => {
+      clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [user, fetchNotifications]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const syncBirthdays = useCallback(async (students = [], currentUser = null) => {
     if (!students || students.length === 0) return;
     try {
-      await notificationService.syncBirthdayNotifications(students, user);
+      await notificationService.syncBirthdayNotifications(students, currentUser);
       await fetchNotifications();
     } catch (err) {
       console.error('Failed to sync birthday notifications:', err);
     }
-  };
+  }, [fetchNotifications]);
 
-  const showToast = (message, type = 'info') => {
+  const showToast = useCallback((message, type = 'info') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ message, type, id: Date.now() });
-    setTimeout(() => {
+    toastTimerRef.current = setTimeout(() => {
       setToast(null);
     }, 4000);
-  };
+  }, []);
 
-  const markAsRead = async (id) => {
+  const markAsRead = useCallback(async (id) => {
     await notificationService.markAsRead(id);
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n));
-  };
+    setNotifications((prev) => {
+      const next = prev.map((n) => (n.id === id ? { ...n, is_read: true } : n));
+      lastSigRef.current = getNotificationsSignature(next);
+      return next;
+    });
+  }, []);
 
-  const markAllAsRead = async () => {
+  const markAllAsRead = useCallback(async () => {
     await notificationService.markAllAsRead();
-    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
-  };
+    setNotifications((prev) => {
+      const next = prev.map((n) => ({ ...n, is_read: true }));
+      lastSigRef.current = getNotificationsSignature(next);
+      return next;
+    });
+  }, []);
 
-  const clearAll = async () => {
+  const clearAll = useCallback(async () => {
     await notificationService.clearAll();
+    lastSigRef.current = '';
     setNotifications([]);
-  };
+  }, []);
 
-  const unreadCount = notifications.filter(n => !n.is_read).length;
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !n.is_read).length,
+    [notifications]
+  );
+
+  const value = useMemo(() => ({
+    notifications,
+    unreadCount,
+    markAsRead,
+    markAllAsRead,
+    clearAll,
+    fetchNotifications,
+    syncBirthdays,
+    showToast,
+    toast,
+    pushNotificationService,
+  }), [
+    notifications,
+    unreadCount,
+    markAsRead,
+    markAllAsRead,
+    clearAll,
+    fetchNotifications,
+    syncBirthdays,
+    showToast,
+    toast,
+  ]);
 
   return (
-    <NotificationContext.Provider
-      value={{
-        notifications,
-        unreadCount,
-        markAsRead,
-        markAllAsRead,
-        clearAll,
-        fetchNotifications,
-        syncBirthdays,
-        showToast,
-        toast,
-        pushNotificationService,
-      }}
-    >
+    <NotificationContext.Provider value={value}>
       {children}
     </NotificationContext.Provider>
   );

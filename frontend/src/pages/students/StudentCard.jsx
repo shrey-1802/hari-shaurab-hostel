@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, memo } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
@@ -15,7 +14,7 @@ import {
 import { Cake, Users, Phone, Sparkles, Heart, Trash2 } from 'lucide-react';
 import { parseAmbrishBoolean, getStudyYearLabel } from '../../utils/academicHelpers';
 
-export const StudentCard = ({ student, onDelete, isMainLeader = false }) => {
+const StudentCardInner = ({ student, onDelete, isMainLeader = false }) => {
   const [showFriendsModal, setShowFriendsModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -37,10 +36,8 @@ export const StudentCard = ({ student, onDelete, isMainLeader = false }) => {
 
   return (
     <>
-      <motion.div
-        whileHover={{ y: -6 }}
-        transition={{ duration: 0.2 }}
-        className={`w-full max-w-[320px] min-h-[430px] rounded-[24px] bg-white p-6 shadow-soft-sm relative flex flex-col items-center justify-between text-center transition-all duration-300 border ${
+      <div
+        className={`perf-card-item w-full max-w-[320px] min-h-[430px] rounded-[24px] bg-white p-5 sm:p-6 shadow-soft-sm relative flex flex-col items-center justify-between text-center transition-[transform,box-shadow,border-color] duration-200 lg:hover:-translate-y-1.5 border ${
           isToday
             ? 'border-2 border-gold-400 shadow-gold-glow ring-2 ring-gold-200'
             : isTomorrow
@@ -60,15 +57,15 @@ export const StudentCard = ({ student, onDelete, isMainLeader = false }) => {
               setShowDeleteModal(true);
             }}
             title="Delete Student (Main Leader)"
-            className="absolute top-3.5 right-3.5 z-10 w-8 h-8 rounded-full bg-white/90 backdrop-blur-sm border border-red-200 text-red-500 hover:bg-red-500 hover:text-white flex items-center justify-center transition-all shadow-soft-sm group cursor-pointer"
+            className="absolute top-3.5 right-3.5 z-10 w-9 h-9 rounded-full bg-white border border-red-200 text-red-500 hover:bg-red-500 hover:text-white flex items-center justify-center transition-colors shadow-soft-sm group cursor-pointer"
           >
-            <Trash2 className="w-4 h-4 transition-transform group-hover:scale-110" />
+            <Trash2 className="w-4 h-4" />
           </button>
         )}
 
         {/* Birthday Floating Badge */}
         {isToday ? (
-          <div className="absolute -top-3.5 px-3 py-1 bg-gradient-to-r from-gold-500 to-amber-500 text-white text-[11px] font-extrabold rounded-full shadow-gold-glow flex items-center gap-1.5 animate-pulse">
+          <div className="absolute -top-3.5 px-3 py-1 bg-gradient-to-r from-gold-500 to-amber-500 text-white text-[11px] font-extrabold rounded-full shadow-soft-sm flex items-center gap-1.5">
             <Cake className="w-3.5 h-3.5" />
             <span>Birthday Today! 🎂</span>
           </div>
@@ -90,7 +87,11 @@ export const StudentCard = ({ student, onDelete, isMainLeader = false }) => {
             <img
               src={student.profile_image_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&auto=format&fit=crop&q=80'}
               alt={student.full_name}
-              className="w-full h-full rounded-full object-cover transition-transform duration-300 group-hover:scale-105"
+              loading="lazy"
+              decoding="async"
+              width={112}
+              height={112}
+              className="w-full h-full rounded-full object-cover"
             />
           </div>
         </div>
@@ -169,7 +170,7 @@ export const StudentCard = ({ student, onDelete, isMainLeader = false }) => {
             )}
           </div>
         </div>
-      </motion.div>
+      </div>
 
       {/* Friends Popup Modal */}
       <Modal
@@ -250,4 +251,6 @@ export const StudentCard = ({ student, onDelete, isMainLeader = false }) => {
     </>
   );
 };
+
+export const StudentCard = memo(StudentCardInner);
 
