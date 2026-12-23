@@ -66,8 +66,21 @@ class Settings(BaseSettings):
     def allowed_image_types_list(self) -> List[str]:
         return [t.strip() for t in self.ALLOWED_IMAGE_TYPES.split(",")]
 
-    # Scheduler
+    # Scheduler & Birthday Reminders (Asia/Kolkata)
     BIRTHDAY_CHECK_INTERVAL_HOURS: int = 1
+    BIRTHDAY_REMINDER_HOUR: int = 20
+    BIRTHDAY_REMINDER_MINUTE: int = 0
+    BIRTHDAY_TIMEZONE: str = "Asia/Kolkata"
+
+    # SMTP Email Notifications (never expose to frontend)
+    EMAIL_NOTIFICATIONS_ENABLED: bool = False
+    SMTP_HOST: Optional[str] = None
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: Optional[str] = None
+    SMTP_PASSWORD: Optional[str] = None
+    SMTP_FROM_EMAIL: Optional[str] = None
+    SMTP_FROM_NAME: str = "Hari-Saurabh Hostel Management"
+    SMTP_USE_TLS: bool = True
 
     class Config:
         env_file = ".env"

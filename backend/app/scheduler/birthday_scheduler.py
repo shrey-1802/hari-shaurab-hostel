@@ -1,17 +1,21 @@
 import asyncio
-from datetime import date
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 from loguru import logger
+from sqlalchemy import text
 from app.core.config import settings
 from app.db.session import AsyncSessionLocal
 from app.repositories.student_repository import StudentRepository
 from app.repositories.birthday_log_repository import BirthdayLogRepository
 from app.services.notification_service import NotificationService
 from app.services.push_notification_service import PushNotificationService
+from app.services.email_service import send_birthday_reminder_email
 from app.models.birthday_log import BirthdayLog
 
-scheduler = AsyncIOScheduler()
+scheduler = AsyncIOScheduler(timezone=settings.BIRTHDAY_TIMEZONE)
 
 
 async def check_birthdays():
@@ -29,7 +33,7 @@ async def check_birthdays():
             notification_service = NotificationService(db)
             push_service = PushNotificationService(db)
 
-            today = date.today()
+            today = datetime.now(ZoneInfo(settings.BIRTHDAY_TIMEZONE)).date()
 
             # --- Check Today's Birthdays ---
             today_students = await student_repo.get_birthdays_today(today)
@@ -98,6 +102,25 @@ async def check_birthdays():
                         },
                     )
 
+                # Send individual email notifications to all active hostel leaders
+                try:
+                    prof_res = await db.execute(
+                        text("SELECT email FROM public.profiles WHERE is_active = true AND email IS NOT NULL")
+                    )
+                    leader_emails = [r[0] for r in prof_res.fetchall() if r[0]]
+                    if len(leader_emails) < 6:
+                        logger.warning(f"Expected 6 active leaders, found {len(leader_emails)} active emails")
+                    for leader_email in leader_emails:
+                        await send_birthday_reminder_email(
+                            to_email=leader_email,
+                            student_name=student.full_name,
+                            room_number=str(student.room_number or ""),
+                            floor_number=student.floor_number or "",
+                            student_mobile=getattr(student, "student_mobile", "") or "",
+                        )
+                except Exception as email_err:
+                    logger.error(f"Birthday email dispatch error for {student.full_name}: {type(email_err).__name__}")
+
                 # Log to prevent duplicates
                 log = BirthdayLog(
                     student_id=student.id,
@@ -116,7 +139,18 @@ async def check_birthdays():
 
 
 def start_scheduler():
-    """Start the APScheduler with birthday check job."""
+    """Start the APScheduler with daily 8:00 PM IST cron + hourly fallback check."""
+    scheduler.add_job(
+        check_birthdays,
+        trigger=CronTrigger(
+            hour=settings.BIRTHDAY_REMINDER_HOUR,
+            minute=settings.BIRTHDAY_REMINDER_MINUTE,
+            timezone=settings.BIRTHDAY_TIMEZONE,
+        ),
+        id="birthday_check_daily_ist",
+        name="Daily 8:00 PM IST birthday reminder",
+        replace_existing=True,
+    )
     scheduler.add_job(
         check_birthdays,
         trigger=IntervalTrigger(hours=settings.BIRTHDAY_CHECK_INTERVAL_HOURS),
@@ -125,7 +159,10 @@ def start_scheduler():
         replace_existing=True,
     )
     scheduler.start()
-    logger.info(f"🕐 Scheduler started — checking birthdays every {settings.BIRTHDAY_CHECK_INTERVAL_HOURS} hour(s)")
+    logger.info(
+        f"🕐 Scheduler started — daily at {settings.BIRTHDAY_REMINDER_HOUR:02d}:{settings.BIRTHDAY_REMINDER_MINUTE:02d} "
+        f"{settings.BIRTHDAY_TIMEZONE} + every {settings.BIRTHDAY_CHECK_INTERVAL_HOURS}h"
+    )
 
 
 def stop_scheduler():

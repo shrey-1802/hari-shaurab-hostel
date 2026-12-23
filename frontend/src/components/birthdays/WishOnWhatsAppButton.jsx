@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { MessageCircle, ExternalLink } from 'lucide-react';
-import { cleanWhatsAppNumber } from '../../utils/helpers';
+import { cleanWhatsAppNumber, buildBirthdayWhatsAppMessage } from '../../utils/helpers';
 
 /**
  * WishOnWhatsAppButton
@@ -17,7 +17,7 @@ export const WishOnWhatsAppButton = ({
   variant = 'primary', // 'primary' | 'whatsapp' | 'secondary' | 'outline' | 'compact'
   size = 'md', // 'sm' | 'md' | 'lg'
   customMessage = '',
-  includeMessage = false,
+  includeMessage = true,
   className = '',
   label = 'Wish on WhatsApp',
   icon: CustomIcon,
@@ -36,9 +36,7 @@ export const WishOnWhatsAppButton = ({
 
     let url = `https://wa.me/${cleanNumber}`;
     if (includeMessage || customMessage) {
-      const message = customMessage || (studentName 
-        ? `Happy Birthday ${studentName}! 🎂 Wishing you a wonderful day from Hari-Saurabh Hostel.`
-        : 'Happy Birthday! 🎂 Wishing you a wonderful day from Hari-Saurabh Hostel.');
+      const message = customMessage || buildBirthdayWhatsAppMessage(studentName);
       url += `?text=${encodeURIComponent(message)}`;
     }
 

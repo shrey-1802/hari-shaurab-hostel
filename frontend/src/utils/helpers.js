@@ -160,9 +160,20 @@ export const cleanWhatsAppNumber = (phone) => {
   return digits;
 };
 
+export const buildBirthdayWhatsAppMessage = (studentName = '') => {
+  const name = String(studentName || 'Student').trim() || 'Student';
+  return (
+    'Jai Swaminarayan!\n\n' +
+    `Das na Das ${name},\n\n` +
+    'Wishing you many many happy returns of the day!\n\n' +
+    'May Swamiji bless you with good health, happiness, prosperity and success in every step of your life.\n\n' +
+    'Have a wonderful birthday! 🎂🙏'
+  );
+};
+
 export const getWhatsAppUrl = (phone, message = '') => {
   const cleanPhone = cleanWhatsAppNumber(phone);
-  if (!cleanPhone) return '#';
+  if (!cleanPhone || cleanPhone.length < 10) return '#';
   if (message && message.trim()) {
     return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message.trim())}`;
   }
