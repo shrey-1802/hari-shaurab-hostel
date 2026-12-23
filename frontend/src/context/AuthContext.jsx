@@ -31,15 +31,10 @@ export const AuthProvider = ({ children }) => {
   }, [user]);
 
   const login = async (email, password) => {
-    setLoading(true);
-    try {
-      const response = await authService.login(email, password);
-      const authenticatedUser = response.user || response;
-      setUser(authenticatedUser);
-      return authenticatedUser;
-    } finally {
-      setLoading(false);
-    }
+    const response = await authService.login(email, password);
+    const authenticatedUser = response.user || response;
+    setUser(authenticatedUser);
+    return authenticatedUser;
   };
 
   const register = async (data) => {

@@ -22,7 +22,7 @@ const isPublicRoute = () => {
  * Universal Fetch Client configured for Backend API
  */
 export const apiClient = async (endpoint, options = {}) => {
-  const { skipAuthRedirect = false, headers: customHeaders, ...fetchOptions } = options;
+  const { skipAuthRedirect = false, headers: customHeaders, timeoutMs = 15000, ...fetchOptions } = options;
   const token = getToken();
   
   const headers = {
@@ -32,11 +32,14 @@ export const apiClient = async (endpoint, options = {}) => {
   };
 
   const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
+  const controller = new AbortController();
+  const timeoutId = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   try {
     const response = await fetch(url, {
       ...fetchOptions,
       headers,
+      signal: fetchOptions.signal || controller.signal,
     });
 
     if (response.status === 401) {
@@ -58,5 +61,7 @@ export const apiClient = async (endpoint, options = {}) => {
     // If backend on Render is offline/sleeping or mock fallback is enabled
     console.warn(`[API Client Warning] Request to ${url} failed:`, error.message);
     throw error;
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
 };

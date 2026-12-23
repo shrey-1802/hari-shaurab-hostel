@@ -105,14 +105,12 @@ export const StudentProvider = ({ children }) => {
     };
     window.addEventListener('storage', handleRefresh);
     window.addEventListener('student_data_changed', handleRefresh);
-    window.addEventListener('focus', handleRefresh);
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       clearInterval(syncInterval);
       window.removeEventListener('storage', handleRefresh);
       window.removeEventListener('student_data_changed', handleRefresh);
-      window.removeEventListener('focus', handleRefresh);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [user, fetchStudents]);

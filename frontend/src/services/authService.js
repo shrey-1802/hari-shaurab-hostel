@@ -153,13 +153,14 @@ export const authService = {
       throw new Error('Please enter both email and password.');
     }
 
-    // 1. Prefer hardened FastAPI backend (enforces brute-force lockout, audit logs, HttpOnly refresh cookie)
+    // 1. Prefer hardened FastAPI backend (5s timeout so sleeping Render never stalls login)
     try {
       const data = await apiClient('/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email: cleanEmail, password }),
         skipAuthRedirect: true,
         credentials: 'include',
+        timeoutMs: 5000,
       });
       if (data?.access_token && data?.user) {
         setToken(data.access_token);
